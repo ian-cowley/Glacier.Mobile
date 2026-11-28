@@ -130,6 +130,26 @@ public class Program
         double eventsPerSec = eventCount / swDisp.Elapsed.TotalSeconds;
         Console.WriteLine($"[Touch Dispatcher]:             {swDisp.Elapsed.TotalMilliseconds:F2} ms for {eventCount:N0} events | Latency: {nsPerEvent:F3} ns/event | Throughput: {eventsPerSec / 1e6:F2} M events/s");
 
+        // 4. Visual Tree Layout & Headless Skia Render (393x852)
+        Console.WriteLine("\n--- 4. Visual Tree Layout & Headless Skia Render (393x852) ---");
+        var bench = new MobileBenchmarks();
+        bench.Setup();
+        try
+        {
+            for (int w = 0; w < 20; w++) bench.Benchmark_RenderTree();
+            const int renderFrames = 200;
+            var swRender = System.Diagnostics.Stopwatch.StartNew();
+            for (int f = 0; f < renderFrames; f++) bench.Benchmark_RenderTree();
+            swRender.Stop();
+            double msPerFrame = swRender.Elapsed.TotalMilliseconds / renderFrames;
+            double fps = renderFrames / swRender.Elapsed.TotalSeconds;
+            Console.WriteLine($"[Headless Skia Render]:         {swRender.Elapsed.TotalMilliseconds:F2} ms for {renderFrames} frames | {msPerFrame:F3} ms/frame ({fps:F1} FPS)");
+        }
+        finally
+        {
+            bench.Cleanup();
+        }
+
         Console.WriteLine("\n===============================================================================");
         Console.WriteLine("  GLACIER.MOBILE PHYSICAL BENCHMARK COMPLETE");
         Console.WriteLine("===============================================================================\n");
