@@ -2,6 +2,10 @@
 
 All notable changes to `Glacier.Mobile` are documented here.
 
+## v1.1.2
+
+- Aligned `Glacier.Plot` (`1.2.3`) and `Glacier.Polaris` (`1.2.7`) package dependencies.
+
 ## v1.1.1
 
 - Cached `PlotView` `LinearFramebuffer` and `CpuGraphicsCanvas` across equal-size frames (`SKAlphaType.Unpremul`, `IDisposable`).
