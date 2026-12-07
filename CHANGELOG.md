@@ -2,6 +2,10 @@
 
 All notable changes to `Glacier.Mobile` are documented here.
 
+## v1.1.4
+
+- Aligned `Glacier.Plot` (`1.2.5`) package dependency.
+
 ## v1.1.3
 
 - Aligned `Glacier.Plot` (`1.2.4`) package dependency.
