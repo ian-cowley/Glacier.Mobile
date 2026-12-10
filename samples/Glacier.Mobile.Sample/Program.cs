@@ -39,7 +39,7 @@ public sealed class TelemetryMobileApp : MobileApplication
         var scrollContent = new Column(spacing: 12f)
         {
             new Header("Glacier.Mobile System Monitor"),
-            new Label("Pillar 8: .NET 10 Headless Mobile UI & Touch Core")
+            new Label("Pillar 8: .NET 10+ Headless Mobile UI & Touch Core")
             {
                 FontSize = 13f,
                 TextColor = new Color4(160, 175, 195, 255)

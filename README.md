@@ -4,11 +4,12 @@
 
 [![NuGet CI](https://github.com/ian-cowley/Glacier.Mobile/actions/workflows/publish-nuget.yml/badge.svg)](https://github.com/ian-cowley/Glacier.Mobile/actions/workflows/publish-nuget.yml)
 [![NuGet Version](https://img.shields.io/nuget/v/Glacier.Mobile.svg)](https://www.nuget.org/packages/Glacier.Mobile/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![.NET 10](https://img.shields.io/badge/.NET-10.0-purple.svg)
+[![License: MIT](https://img.shields.io/badge/License-MIT-0891b2.svg)](LICENSE)
+![.NET 10+](https://img.shields.io/badge/.NET-10%2B-512bd4.svg)
 ![NativeAOT](https://img.shields.io/badge/NativeAOT-Ready-brightgreen.svg)
+[![Website](https://img.shields.io/badge/Website-glaciersoftware.dev-06b6d4.svg)](https://glaciersoftware.dev/)
 
-`Glacier.Mobile` is a headless .NET 10 mobile UI layout tree, touch-dispatch pipeline, and SkiaSharp composition core. It provides stack-allocated touch payloads, a lock-free SPSC `TouchRingBuffer`, gesture recognizers (`Tap`, `Pan`, `Pinch`), SIMD inertial damping kernels, and a compositor/swapchain HAL (`IMobileSwapchain`, `ICompositor`) that ships in-repo with `HeadlessSwapchain` and `HeadlessCompositor`.
+`Glacier.Mobile` is a headless .NET 10+ mobile UI layout tree, touch-dispatch pipeline, and SkiaSharp composition core. It provides stack-allocated touch payloads, a lock-free SPSC `TouchRingBuffer`, gesture recognizers (`Tap`, `Pan`, `Pinch`), SIMD inertial damping kernels, and a compositor/swapchain HAL (`IMobileSwapchain`, `ICompositor`) that ships in-repo with `HeadlessSwapchain` and `HeadlessCompositor`.
 
 > **Scope Note:** This package targets `net10.0` only. It does **not** ship `net10.0-android` / `net10.0-ios` target frameworks or Vulkan/Metal `GRContext` GPU backends; platform hosts integrate through `IMobileSwapchain` and `ICompositor`.
 
