@@ -42,7 +42,7 @@ Navigate between pages with `NavigationStack` and `MobilePage` (`Screen`).
 - **Interfaces:** `ICompositor` (`BeginFrame`, `RenderTree`, `EndFrame`) and `IMobileSwapchain` (`AcquireNextFrame`, `Present`).
 - **Headless Implementation (`HeadlessCompositor`, `HeadlessSwapchain`):** Software SkiaSharp pipeline (`EncodeToPng()`) suitable for server-side image generation, regression tests, and CI verification.
 - **`SkiaCompositor`:** General `ICompositor` implementation backed by `[ThreadStatic]` `SKPaint` / `SKRoundRect` scratch pooling (`SkiaScratchCache`).
-- **`MetalMobileSwapchain` & `VulkanMobileSwapchain`:** Accept `MetalSurfaceDescriptor` (`CAMetalLayer` + `MTLDevice`) or `VulkanSurfaceDescriptor` (`ANativeWindow` + `VkSurfaceKHR`), automatically falling back to headless software buffers when surface handles are `IntPtr.Zero`.
+- **`MetalMobileSwapchain` & `VulkanMobileSwapchain`:** Accept `MetalSurfaceDescriptor` (`CAMetalLayer` + `MTLDevice`, **experimental — not yet run on Apple hardware**) or `VulkanSurfaceDescriptor` (`ANativeWindow` + `VkSurfaceKHR`), automatically falling back to headless software buffers when surface handles are `IntPtr.Zero`.
 
 ---
 

@@ -46,10 +46,19 @@ dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchma
 
 ## Edge Inference & Metal Swapchain (`BenchmarkDotNet v0.15.8 ShortRun`)
 
+> [!NOTE]
+> `MetalMobileSwapchain` hardware presentation is **experimental — not yet run on Apple hardware**. The Metal row below runs in headless fallback (`mock runtime — measures managed dispatch overhead only, not GPU performance`).
+
 Reproduce with `dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release -- --job short --filter *EdgeBenchmarks*`:
 
 | Method | Scope | Mean | StdDev | Allocated |
 | :--- | :--- | ---: | ---: | ---: |
 | `EdgeInferenceHost.Infer` | `128 -> 32` single inference | `2.429 us` | `0.044 us` | `0 B` |
 | `EdgeInferenceHost.InferBatch` | `16 x 128 -> 32` batched inference | `38.399 us` | `0.353 us` | `0 B` |
-| `MetalMobileSwapchain` + `SkiaCompositor` | Software fallback frame (`393x852`) | `39.560 us` | `0.265 us` | `512 B` |
+| `MetalMobileSwapchain` + `SkiaCompositor` | `mock runtime — measures managed dispatch overhead only, not GPU performance` (`393x852`) | `39.560 us` | `0.265 us` | `512 B` |
+
+### Validate on a Mac
+
+1. Run `dotnet test Glacier.Mobile.slnx -c Release` on `osx-arm64`.
+2. Compile any custom MSL shaders with `xcrun -sdk macosx metal` before binding a `CAMetalLayer`.
+3. Replace the mock Metal swapchain measurement above with live Apple Silicon (M6) numbers.

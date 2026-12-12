@@ -38,5 +38,5 @@ flowchart LR
    - `PlotView` reuses its `LinearFramebuffer` and `CpuGraphicsCanvas` across equal-sized frames (`SKAlphaType.Unpremul`) instead of reallocating 4 MB `GlyphAtlas` buffers per frame, disposing replaced `Figure` objects deterministically.
 4. **Opt-In Mobile TFMs, Native Swapchains & Edge Host:**
    - Default builds target `net10.0` for portable CI; passing `-p:EnableMobilePlatformTargets=true` activates `net10.0;net10.0-android;net10.0-ios`, and `Properties/PublishProfiles/{linux-arm64,osx-arm64}.pubxml` configure size-optimized trimmed Native AOT edge binaries.
-   - `MetalMobileSwapchain` and `VulkanMobileSwapchain` carry native surface descriptors (`CAMetalLayer`, `ANativeWindow` / `VkSurfaceKHR`) and fall back deterministically to off-screen `SkiaSharp` buffers when headless.
+   - `MetalMobileSwapchain` (**experimental — not yet run on Apple hardware**) and `VulkanMobileSwapchain` carry native surface descriptors (`CAMetalLayer`, `ANativeWindow` / `VkSurfaceKHR`) and fall back deterministically to off-screen `SkiaSharp` buffers when headless.
    - `EdgeInferenceHost` isolates on-device model execution behind `IEdgeModelRunner` (`Span<float>` zero-allocation hot path) with memory-budget checks and thermal thread scaling.

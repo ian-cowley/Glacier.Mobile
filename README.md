@@ -91,7 +91,7 @@ public sealed class AppShell : MobileApplication
 - **Retained-Mode Mobile Views & Navigation:** Compose responsive layouts with `StackLayout` (`Column`, `Row`), `ScrollView`, `NavigationStack`, `MobilePage` (`Screen`), `Header`, `Label`, `Button`, `PlotView`, and `TelemetryView`.
 - **Zero-Allocation Touch Pipeline:** Queue native touch inputs through the cache-line-isolated SPSC `TouchRingBuffer`, route events through `TouchDispatcher` and `PointerCaptureTable`, and track `Tap`, `Pan`, and `Pinch` gestures with touch bubbling.
 - **SIMD Inertia Damping (`GestureKernels`):** Tick kinetic scrolling (`ScrollView.UpdatePhysics`) using `Vector512` / `Vector256` / `Vector128` batch paths and scalar fast-paths for `N=1`/`N=2` velocities.
-- **Mobile Swapchains (`MetalMobileSwapchain`, `VulkanMobileSwapchain`):** Bind native `CAMetalLayer` or Android `ANativeWindow` / `VkSurfaceKHR` descriptors while keeping automatic headless-safe software fallback on CI hosts.
+- **Mobile Swapchains (`MetalMobileSwapchain`, `VulkanMobileSwapchain`):** Bind native `CAMetalLayer` (**experimental — not yet run on Apple hardware**) or Android `ANativeWindow` / `VkSurfaceKHR` descriptors while keeping automatic headless-safe software fallback on CI hosts.
 - **On-Device Edge Host (`EdgeInferenceHost`):** Register zero-reflection `IEdgeModelRunner` instances with memory-budget guards, warmup passes, thermal power profiles (`HighPerformance`, `Balanced`, `LowPower`), and batched span inference.
 - **Headless SkiaSharp Composition:** Render UI trees deterministically offscreen (`HeadlessCompositor`, `HeadlessSwapchain`) or attach custom OS swapchains via `IMobileSwapchain` and `ICompositor`.
 
@@ -102,7 +102,8 @@ public sealed class AppShell : MobileApplication
 - **Runtime:** Default `net10.0` (`IsAotCompatible=true`). Enable Android and iOS multi-targeting with `dotnet build -p:EnableMobilePlatformTargets=true`.
 - **Edge Native AOT Publish Profiles:** Publish trimmed, size-optimized Native AOT binaries (`<PublishTrimmed>true</PublishTrimmed>`, `<OptimizationPreference>Size</OptimizationPreference>`) via `Properties/PublishProfiles/linux-arm64.pubxml` and `osx-arm64.pubxml`.
 - **Graphics Dependency:** `SkiaSharp` (core NuGet package stays platform-neutral; Linux Skia native assets live in sample/test/benchmark projects).
-- **Cross-Platform:** Tested on Windows and Linux x64 in GitHub Actions CI.
+- **Cross-Platform:** Tested on Windows and Linux x64 in GitHub Actions CI. Apple `MetalMobileSwapchain` hardware binding is **experimental — not yet run on Apple hardware**.
+- **Validate on a Mac:** Run `dotnet test Glacier.Mobile.slnx -c Release` on `osx-arm64`, validate MSL shaders with `xcrun metal`, and replace mock/fallback Metal numbers with M6 measurements.
 
 ---
 
@@ -119,7 +120,7 @@ Measured in `Release` on Windows 11 with an AMD Ryzen AI 9 HX 370 (AVX-512). Rep
 | `HeadlessCompositor` Full Tree | Layout + Skia render (`393x852`, `200` frames) | 0.137 ms/frame | 7,295.5 FPS |
 | `EdgeInferenceHost.Infer` (`ShortRun`) | `128 -> 32` float inference (`0 B` alloc) | 2.429 us | ~411.7 K infer/s |
 | `EdgeInferenceHost.InferBatch` (`ShortRun`) | `16 x 128 -> 32` batch (`0 B` alloc) | 38.399 us | ~416.7 K samples/s |
-| `MetalMobileSwapchain` + `SkiaCompositor` (`ShortRun`) | Fallback surface render (`393x852`) | 39.560 us | `512 B` alloc |
+| `MetalMobileSwapchain` + `SkiaCompositor` (`ShortRun`) | `mock runtime — measures managed dispatch overhead only, not GPU performance` (`393x852` fallback) | 39.560 us | `512 B` alloc |
 
 See [the full benchmark suite](docs/benchmarks.md) for BenchmarkDotNet details and workstation specs.
 
