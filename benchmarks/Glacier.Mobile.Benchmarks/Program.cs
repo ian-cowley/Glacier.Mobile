@@ -21,7 +21,7 @@ public class Program
             return;
         }
 
-        BenchmarkRunner.Run<MobileBenchmarks>();
+        BenchmarkSwitcher.FromAssembly(typeof(MobileBenchmarks).Assembly).Run(args);
     }
 
     private static void RunStandaloneBenchmark()

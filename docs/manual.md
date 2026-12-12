@@ -42,3 +42,34 @@ Navigate between pages with `NavigationStack` and `MobilePage` (`Screen`).
 - **Interfaces:** `ICompositor` (`BeginFrame`, `RenderTree`, `EndFrame`) and `IMobileSwapchain` (`AcquireNextFrame`, `Present`).
 - **Headless Implementation (`HeadlessCompositor`, `HeadlessSwapchain`):** Software SkiaSharp pipeline (`EncodeToPng()`) suitable for server-side image generation, regression tests, and CI verification.
 - **`SkiaCompositor`:** General `ICompositor` implementation backed by `[ThreadStatic]` `SKPaint` / `SKRoundRect` scratch pooling (`SkiaScratchCache`).
+- **`MetalMobileSwapchain` & `VulkanMobileSwapchain`:** Accept `MetalSurfaceDescriptor` (`CAMetalLayer` + `MTLDevice`) or `VulkanSurfaceDescriptor` (`ANativeWindow` + `VkSurfaceKHR`), automatically falling back to headless software buffers when surface handles are `IntPtr.Zero`.
+
+---
+
+## 5. On-Device Edge Inference (`EdgeInferenceHost`)
+
+1. Detect the current edge profile and configure memory/power limits:
+   ```csharp
+   using Glacier.Mobile.Edge;
+
+   var options = new EdgeInferenceOptions(
+       PowerProfile: EdgePowerProfile.Balanced,
+       WarmupRuns: 2,
+       MemoryBudgetBytes: 256L * 1024 * 1024);
+
+   using var host = new EdgeInferenceHost(options: options);
+   ```
+2. Register a zero-reflection `DelegateEdgeModelRunner` and execute span inference:
+   ```csharp
+   host.LoadModel(new DelegateEdgeModelRunner("head", 128, 32, 16_384, (inp, outp) =>
+   {
+       inp[..32].CopyTo(outp);
+   }));
+
+   host.Infer("head", inputSpan, outputSpan);
+   ```
+3. Publish trimmed edge Native AOT binaries or multi-target Android/iOS workloads:
+   ```bash
+   dotnet publish src/Glacier.Mobile/Glacier.Mobile.csproj -p:PublishProfile=osx-arm64
+   dotnet build src/Glacier.Mobile/Glacier.Mobile.csproj -c Release -p:EnableMobilePlatformTargets=true
+   ```

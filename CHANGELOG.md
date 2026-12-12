@@ -2,6 +2,14 @@
 
 All notable changes to `Glacier.Mobile` are documented here.
 
+## v1.2.0
+
+- Added opt-in `EnableMobilePlatformTargets=true` MSBuild multi-targeting (`net10.0;net10.0-android;net10.0-ios`) while keeping `net10.0` as the default portable target.
+- Added Native AOT edge publish profiles (`Properties/PublishProfiles/linux-arm64.pubxml` and `osx-arm64.pubxml`) with `<PublishTrimmed>true</PublishTrimmed>` and `<OptimizationPreference>Size</OptimizationPreference>`.
+- Added `MetalMobileSwapchain` (`MetalSurfaceDescriptor` for `CAMetalLayer`) and `VulkanMobileSwapchain` (`VulkanSurfaceDescriptor` for `ANativeWindow` / `VkSurfaceKHR`) with headless-safe software fallback.
+- Added `Glacier.Mobile.Edge.EdgeInferenceHost` (`EdgeDeviceProfile`, `EdgeInferenceOptions`, `IEdgeModelRunner`, `DelegateEdgeModelRunner`, `EdgePowerProfile`, and `EdgeInferenceMetrics`).
+- Added `EdgeBenchmarks` in `Glacier.Mobile.Benchmarks`.
+
 ## v1.1.4
 
 - Aligned `Glacier.Plot` (`1.2.5`) package dependency.

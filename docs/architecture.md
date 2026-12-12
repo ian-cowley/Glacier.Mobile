@@ -7,6 +7,7 @@
 ## Frame & Input Data Flow
 
 ```mermaid
+%%{init: {'theme': 'dark', 'themeVariables': { 'darkMode': true }}}%%
 flowchart LR
     OSThread["OS Input Thread"] -->|TryEnqueue TouchSnapshot| Ring["SPSC TouchRingBuffer (128B Padded Cursors)"]
     Ring -->|Batch Drain / Dispatch| Disp["TouchDispatcher + PointerCaptureTable"]
@@ -14,7 +15,13 @@ flowchart LR
     Gestures --> Tree["MobileView Tree (Column, ScrollView, TelemetryView, PlotView)"]
     Phys["GestureKernels (Vector512 / Scalar Fast-Path)"] --> Tree
     Tree -->|SkiaScratchCache| Comp["ICompositor (HeadlessCompositor / SkiaCompositor)"]
-    Comp --> Swap["IMobileSwapchain (HeadlessSwapchain or Host Swapchain)"]
+    Comp --> Swap["IMobileSwapchain (Headless / MetalMobileSwapchain / VulkanMobileSwapchain)"]
+    Edge["EdgeInferenceHost (IEdgeModelRunner + Memory Budget)"] --> Tree
+
+    style Ring fill:#238636,stroke:#3fb950,color:#ffffff
+    style Tree fill:#1f6feb,stroke:#58a6ff,color:#ffffff
+    style Swap fill:#8957e5,stroke:#bc8cff,color:#ffffff
+    style Edge fill:#1f6feb,stroke:#58a6ff,color:#ffffff
 ```
 
 ---
@@ -29,5 +36,7 @@ flowchart LR
 3. **Skia Allocation Elimination (`PlotView` & `SkiaScratchCache`):**
    - `SkiaScratchCache` pools `SKPaint` and `SKRoundRect` instances per thread via `[ThreadStatic]` storage.
    - `PlotView` reuses its `LinearFramebuffer` and `CpuGraphicsCanvas` across equal-sized frames (`SKAlphaType.Unpremul`) instead of reallocating 4 MB `GlyphAtlas` buffers per frame, disposing replaced `Figure` objects deterministically.
-4. **Honest `net10.0` Packaging Boundary:**
-   - The core assembly intentionally omits `net10.0-android` / `net10.0-ios` TFMs and GPU `GRContext` dependencies so the library stays pure, portable, and Native AOT clean; host shells inject platform surfaces via `IMobileSwapchain`.
+4. **Opt-In Mobile TFMs, Native Swapchains & Edge Host:**
+   - Default builds target `net10.0` for portable CI; passing `-p:EnableMobilePlatformTargets=true` activates `net10.0;net10.0-android;net10.0-ios`, and `Properties/PublishProfiles/{linux-arm64,osx-arm64}.pubxml` configure size-optimized trimmed Native AOT edge binaries.
+   - `MetalMobileSwapchain` and `VulkanMobileSwapchain` carry native surface descriptors (`CAMetalLayer`, `ANativeWindow` / `VkSurfaceKHR`) and fall back deterministically to off-screen `SkiaSharp` buffers when headless.
+   - `EdgeInferenceHost` isolates on-device model execution behind `IEdgeModelRunner` (`Span<float>` zero-allocation hot path) with memory-budget checks and thermal thread scaling.

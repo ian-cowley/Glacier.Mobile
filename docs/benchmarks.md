@@ -41,3 +41,15 @@ dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchma
 | Batch `Vector512` Inertia | 10,000 velocities x 50,000 runs | 14.63 ms | 0.293 us/batch | 34,170.74 M items/s |
 | `TouchDispatcher.Dispatch` | 1,000,000 `TouchPhase.Moved` events | 34.27 ms | 34.272 ns/event | 29.18 M events/s |
 | `HeadlessCompositor` Frame | Measure, Arrange & Skia Render (`393x852`, `200` frames) | 27.41 ms | 0.137 ms/frame | 7,295.5 FPS |
+
+---
+
+## Edge Inference & Metal Swapchain (`BenchmarkDotNet v0.15.8 ShortRun`)
+
+Reproduce with `dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release -- --job short --filter *EdgeBenchmarks*`:
+
+| Method | Scope | Mean | StdDev | Allocated |
+| :--- | :--- | ---: | ---: | ---: |
+| `EdgeInferenceHost.Infer` | `128 -> 32` single inference | `2.429 us` | `0.044 us` | `0 B` |
+| `EdgeInferenceHost.InferBatch` | `16 x 128 -> 32` batched inference | `38.399 us` | `0.353 us` | `0 B` |
+| `MetalMobileSwapchain` + `SkiaCompositor` | Software fallback frame (`393x852`) | `39.560 us` | `0.265 us` | `512 B` |

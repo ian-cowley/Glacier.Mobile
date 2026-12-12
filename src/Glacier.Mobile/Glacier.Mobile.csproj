@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(EnableMobilePlatformTargets)' != 'true'">net10.0</TargetFramework>
+    <TargetFrameworks Condition="'$(EnableMobilePlatformTargets)' == 'true'">net10.0;net10.0-android;net10.0-ios</TargetFrameworks>
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-ios'">15.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' == 'net10.0-android'">24.0</SupportedOSPlatformVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -14,8 +17,8 @@
 
     <!-- NuGet Package Properties -->
     <PackageId>Glacier.Mobile</PackageId>
-    <Version>1.1.4</Version>
-    <PackageReleaseNotes>v1.1.4: Aligned Glacier.Plot 1.2.5 dependency.</PackageReleaseNotes>
+    <Version>1.2.0</Version>
+    <PackageReleaseNotes>v1.2.0: Added opt-in EnableMobilePlatformTargets multi-targeting (net10.0;net10.0-android;net10.0-ios), Native AOT edge publish profiles (linux-arm64, osx-arm64 with PublishTrimmed and OptimizationPreference=Size), MetalMobileSwapchain, VulkanMobileSwapchain, and EdgeInferenceHost.</PackageReleaseNotes>
     <Authors>Ian Cowley</Authors>
     <Company>Glacier High-Performance Ecosystem</Company>
     <Description>High-performance headless mobile UI, layout, and touch/gesture pipeline core for .NET 10 Native AOT. Zero-allocation touch ring buffer, SIMD gesture inertia kernels, and SkiaSharp software/swapchain composition core.</Description>
@@ -23,8 +26,14 @@
     <PackageProjectUrl>https://github.com/ian-cowley/Glacier.Mobile</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ian-cowley/Glacier.Mobile.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>mobile;ui;gestures;touch;aot;nativeaot;skiasharp;headless;simd;net10;glacier</PackageTags>
+    <PackageTags>mobile;ui;gestures;touch;aot;nativeaot;skiasharp;headless;metal;vulkan;edge;simd;net10;glacier</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' or '$(RuntimeIdentifier)' == 'linux-arm64' or '$(RuntimeIdentifier)' == 'osx-arm64'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
