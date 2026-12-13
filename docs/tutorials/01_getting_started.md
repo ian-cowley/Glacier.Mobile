@@ -1,0 +1,57 @@
+# Tutorial: Getting Started with Glacier.Mobile
+
+This guide walks through building `Glacier.Mobile`, running the headless mobile dashboard sample, and publishing an edge Native AOT binary.
+
+## Prerequisites
+
+- **.NET 10 SDK** installed on Windows, Linux, or macOS.
+- Repository cloned locally. (Android/iOS workloads are optional unless passing `-p:EnableMobilePlatformTargets=true`.)
+
+## Step 1: Build and Test on `net10.0`
+
+From the `Glacier.Mobile` root directory:
+
+```powershell
+dotnet build Glacier.Mobile.slnx -c Release
+dotnet test Glacier.Mobile.slnx -c Release
+```
+
+## Step 2: Run the Sample Mobile Shell
+
+Execute `Glacier.Mobile.Sample` to render the `TelemetryMobileApp` view tree offscreen via `HeadlessCompositor`, dispatch simulated touch events, and write PNG frames:
+
+```powershell
+dotnet run --project samples/Glacier.Mobile.Sample/Glacier.Mobile.Sample.csproj -c Release
+```
+
+## Step 3: Dispatch Touch Input and Run Edge Inference
+
+In your own app, combine `TouchRingBuffer` + `MobileApplication.Step(dt)` with `EdgeInferenceHost`:
+
+```csharp
+using Glacier.Mobile.Edge;
+
+var options = new EdgeInferenceOptions(
+    PowerProfile: EdgePowerProfile.Balanced,
+    WarmupRuns: 2,
+    MemoryBudgetBytes: 256L * 1024 * 1024);
+
+using var host = new EdgeInferenceHost(options: options);
+host.LoadModel(new DelegateEdgeModelRunner("identity", 128, 32, 16_384, (input, output) =>
+{
+    input[..32].CopyTo(output);
+}));
+
+Span<float> x = stackalloc float[128];
+Span<float> y = stackalloc float[32];
+host.Infer("identity", x, y);
+```
+
+## Step 4: Publish Native AOT or Mobile Targets
+
+```powershell
+dotnet publish src/Glacier.Mobile/Glacier.Mobile.csproj -p:PublishProfile=linux-arm64
+dotnet build src/Glacier.Mobile/Glacier.Mobile.csproj -c Release -p:EnableMobilePlatformTargets=true
+```
+
+Read [`docs/manual.md`](../manual.md) for `NavigationStack`, `GestureKernels`, `MetalMobileSwapchain`, and `VulkanMobileSwapchain`.
