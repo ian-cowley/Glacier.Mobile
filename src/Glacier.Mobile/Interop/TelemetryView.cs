@@ -19,6 +19,8 @@ public sealed class TelemetryView : Column, IDisposable
     private readonly PlotView _plotView;
     private bool _disposed;
 
+    public PlotView Plot => _plotView;
+
     public TelemetryView(string title = "Live Telemetry") : base(spacing: 12f)
     {
         BackgroundColor = Color4.CardBackground;
@@ -64,6 +66,17 @@ public sealed class TelemetryView : Column, IDisposable
         {
             _statsLabel.Text = $"DataFrame: {df.RowCount:N0} rows, {df.Columns.Count} columns";
         }
+    }
+
+    /// <summary>
+    /// Refreshes the active plot after mutating an already-bound backing <see cref="Memory{T}"/>
+    /// without reallocating <see cref="Glacier.Plot.Figures.Figure"/>.
+    /// </summary>
+    public void NotifyStreamMutated(int rowCount, float latestValue)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _plotView.InvalidatePlot();
+        _statsLabel.Text = $"Rows: {rowCount:N0} | Current: {latestValue:F2} | Stream: Live";
     }
 
     public void Dispose()

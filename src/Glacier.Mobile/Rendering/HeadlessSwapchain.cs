@@ -11,6 +11,7 @@ public sealed class HeadlessSwapchain : IMobileSwapchain
 {
     private readonly SKBitmap[] _buffers;
     private readonly SKCanvas[] _canvases;
+    private readonly HeadlessHardwareFrame[] _frames;
     private int _bufferIndex;
     private long _frameIndex;
     private bool _disposed;
@@ -29,10 +30,12 @@ public sealed class HeadlessSwapchain : IMobileSwapchain
 
         _buffers = new SKBitmap[bufferCount];
         _canvases = new SKCanvas[bufferCount];
+        _frames = new HeadlessHardwareFrame[bufferCount];
         for (int i = 0; i < bufferCount; i++)
         {
             _buffers[i] = new SKBitmap(Width, Height, SKColorType.Rgba8888, SKAlphaType.Premul);
             _canvases[i] = new SKCanvas(_buffers[i]);
+            _frames[i] = new HeadlessHardwareFrame(_canvases[i]);
         }
     }
 
@@ -51,6 +54,7 @@ public sealed class HeadlessSwapchain : IMobileSwapchain
             _buffers[i]?.Dispose();
             _buffers[i] = new SKBitmap(Width, Height, SKColorType.Rgba8888, SKAlphaType.Premul);
             _canvases[i] = new SKCanvas(_buffers[i]);
+            _frames[i] = new HeadlessHardwareFrame(_canvases[i]);
         }
     }
 
@@ -59,7 +63,9 @@ public sealed class HeadlessSwapchain : IMobileSwapchain
         int idx = _bufferIndex;
         _bufferIndex = (_bufferIndex + 1) % _buffers.Length;
         _frameIndex++;
-        return new HeadlessHardwareFrame(_canvases[idx], _frameIndex);
+        var frame = _frames[idx];
+        frame.FrameIndex = _frameIndex;
+        return frame;
     }
 
     public void Present(IHardwareFrame frame)
@@ -92,12 +98,11 @@ public sealed class HeadlessSwapchain : IMobileSwapchain
     private sealed class HeadlessHardwareFrame : IHardwareFrame
     {
         public SKCanvas Canvas { get; }
-        public long FrameIndex { get; }
+        public long FrameIndex { get; set; }
 
-        public HeadlessHardwareFrame(SKCanvas canvas, long frameIndex)
+        public HeadlessHardwareFrame(SKCanvas canvas)
         {
             Canvas = canvas;
-            FrameIndex = frameIndex;
         }
 
         public void Dispose()

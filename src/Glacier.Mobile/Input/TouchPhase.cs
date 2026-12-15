@@ -11,3 +11,13 @@ public enum TouchPhase : byte
     Ended,
     Cancelled
 }
+
+/// <summary>
+/// Input device tool classification for pointer contacts.
+/// </summary>
+public enum TouchToolType : byte
+{
+    Finger = 0,
+    Stylus = 1,
+    Mouse = 2
+}

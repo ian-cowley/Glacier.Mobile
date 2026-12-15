@@ -2,32 +2,42 @@ namespace Glacier.Mobile.Core;
 
 using System;
 using System.Diagnostics;
+using Glacier.Mobile.Accessibility;
 using Glacier.Mobile.Input;
 using Glacier.Mobile.Rendering;
 using Glacier.Mobile.UI;
 
 /// <summary>
-/// Root mobile application orchestrator managing lifecycle, 120Hz frame pump, and touch dispatch.
-/// Integrates a lock-free SPSC touch ring buffer and a pointer capture table for high-frequency input routing.
+/// Root mobile application orchestrator managing lifecycle, 120Hz VSync frame pumping,
+/// dirty-tree idle frame skipping, safe-area metric updates, accessibility tree export,
+/// and lock-free SPSC touch dispatch with gesture-arena disambiguation.
 /// </summary>
 public abstract class MobileApplication : IDisposable
 {
+    private readonly SemanticsTreeBuilder _semanticsBuilder = new();
     private bool _disposed;
     private bool _isRunning;
+    private bool _needsRender = true;
 
-    public DisplayMetrics Metrics { get; }
+    public DisplayMetrics Metrics { get; private set; }
     public ICompositor Compositor { get; private set; }
     public TouchDispatcher TouchDispatcher { get; } = new();
     public PointerCaptureTable PointerCaptures { get; } = new();
+    public GestureArena Arena { get; } = new();
     public TouchRingBuffer TouchQueue { get; } = new(1024);
     public MobileView? RootView { get; protected set; }
     public bool IsRunning => _isRunning;
     public long FrameCount { get; private set; }
+    public long RenderedFrameCount { get; private set; }
+    public long SkippedIdleFrameCount { get; private set; }
+    public bool SkipIdleFrames { get; set; } = true;
+    public ISemanticsBridge? SemanticsBridge { get; set; }
 
     public event Action? Started;
     public event Action? Paused;
     public event Action? Resumed;
     public event Action? Stopped;
+    public event Action<DisplayMetrics>? DisplayMetricsChanged;
 
     protected MobileApplication(DisplayMetrics? metrics = null, ICompositor? compositor = null)
     {
@@ -46,29 +56,40 @@ public abstract class MobileApplication : IDisposable
     public virtual void Start()
     {
         RootView = Build();
+        _needsRender = true;
         _isRunning = true;
         Started?.Invoke();
     }
 
     /// <summary>
-    /// Asynchronously enqueues a touch snapshot into the lock-free SPSC ring buffer.
+    /// Updates runtime display metrics (orientation, safe-area/IME insets, dynamic refresh rate),
+    /// resizes the underlying swapchain, and marks the visual tree for re-layout.
     /// </summary>
+    public void UpdateDisplayMetrics(DisplayMetrics updated)
+    {
+        ArgumentNullException.ThrowIfNull(updated);
+        Metrics = updated;
+        Compositor.Swapchain?.Resize((int)MathF.Max(1f, updated.Width), (int)MathF.Max(1f, updated.Height), updated.ScaleFactor);
+        RootView?.InvalidateMeasure();
+        _needsRender = true;
+        DisplayMetricsChanged?.Invoke(updated);
+    }
+
+    public void RequestRedraw()
+    {
+        _needsRender = true;
+    }
+
     public bool EnqueueTouch(in TouchSnapshot snapshot)
     {
         return TouchQueue.TryEnqueue(snapshot);
     }
 
-    /// <summary>
-    /// Asynchronously enqueues a touch event into the lock-free SPSC ring buffer.
-    /// </summary>
     public bool EnqueueTouch(int pointerId, float x, float y, TouchPhase phase)
     {
         return TouchQueue.TryEnqueue(new TouchSnapshot(Stopwatch.GetTimestamp(), pointerId, x, y, phase));
     }
 
-    /// <summary>
-    /// Drains and processes all queued touch events from the lock-free SPSC ring buffer.
-    /// </summary>
     public void ProcessQueuedTouches()
     {
         Span<TouchSnapshot> batch = stackalloc TouchSnapshot[64];
@@ -78,23 +99,19 @@ public abstract class MobileApplication : IDisposable
             for (int i = 0; i < read; i++)
             {
                 ref readonly var s = ref batch[i];
-                var evt = new TouchEvent(s.Timestamp, s.PointerId, s.X, s.Y, s.Phase);
+                var evt = new TouchEvent(s.Timestamp, s.PointerId, s.X, s.Y, s.Phase, s.Pressure, s.ToolType, s.Flags);
                 DispatchTouch(in evt);
             }
         }
     }
 
-    /// <summary>
-    /// Dispatches a high-frequency native touch event to the visual tree and gesture recognizers,
-    /// binding pointers to views via the pointer capture table across gesture lifecycles.
-    /// </summary>
     public void DispatchTouch(in TouchEvent touch)
     {
         TouchDispatcher.Dispatch(in touch);
 
         if (RootView != null)
         {
-            MobileView? target = null;
+            MobileView? target;
             if (touch.Phase == TouchPhase.Began)
             {
                 target = RootView.HitTest(touch.X, touch.Y);
@@ -108,17 +125,19 @@ public abstract class MobileApplication : IDisposable
                 target = PointerCaptures.GetCaptured(touch.PointerId) ?? RootView.HitTest(touch.X, touch.Y);
             }
 
-            target?.ProcessTouch(in touch);
+            target?.ProcessTouchWithArena(in touch, Arena);
+            _needsRender = true;
 
             if (touch.Phase == TouchPhase.Ended || touch.Phase == TouchPhase.Cancelled)
             {
                 PointerCaptures.Release(touch.PointerId);
+                Arena.Release(touch.PointerId);
             }
         }
     }
 
     /// <summary>
-    /// Steps the application animation, kinetic physics, and compositing for a discrete frame.
+    /// Steps input, kinetic/spring animations, and dirty-tracked compositing for a discrete frame.
     /// </summary>
     public void Step(float dt)
     {
@@ -127,12 +146,26 @@ public abstract class MobileApplication : IDisposable
         {
             RootView?.Update(dt);
         }
+
         FrameCount++;
-        RenderFrame();
+
+        bool shouldRender = !SkipIdleFrames ||
+                            _needsRender ||
+                            (RootView != null && (RootView.IsMeasureDirty || RootView.IsRenderDirty || RootView.HasActiveAnimations));
+
+        if (shouldRender)
+        {
+            RenderFrame();
+            _needsRender = false;
+        }
+        else
+        {
+            SkippedIdleFrameCount++;
+        }
     }
 
     /// <summary>
-    /// Renders the current visual tree into the compositor.
+    /// Renders the current visual tree into the compositor and optionally publishes updated accessibility semantics.
     /// </summary>
     public void RenderFrame()
     {
@@ -141,6 +174,19 @@ public abstract class MobileApplication : IDisposable
         Compositor.BeginFrame();
         Compositor.RenderTree(RootView, Metrics.Width, Metrics.Height);
         Compositor.EndFrame();
+        RenderedFrameCount++;
+
+        if (SemanticsBridge != null)
+        {
+            SemanticsBridge.PublishTree(BuildSemanticsTree());
+        }
+    }
+
+    public SemanticsTree BuildSemanticsTree()
+    {
+        _semanticsBuilder.Clear();
+        RootView?.CollectSemantics(_semanticsBuilder, parentId: 0);
+        return _semanticsBuilder.Build();
     }
 
     public virtual void Pause()
@@ -152,6 +198,7 @@ public abstract class MobileApplication : IDisposable
     public virtual void Resume()
     {
         _isRunning = true;
+        _needsRender = true;
         Resumed?.Invoke();
     }
 
@@ -167,10 +214,12 @@ public abstract class MobileApplication : IDisposable
         {
             Stop();
             PointerCaptures.Clear();
+            Arena.Clear();
             TouchQueue.Clear();
             DisposeVisualTree(RootView);
             RootView = null;
             Compositor.Dispose();
+            SemanticsBridge?.Dispose();
             _disposed = true;
         }
     }
@@ -179,27 +228,10 @@ public abstract class MobileApplication : IDisposable
     {
         if (view == null) return;
 
-        if (view is UI.Layouts.StackLayout stack)
+        int childCount = view.VisualChildCount;
+        for (int i = 0; i < childCount; i++)
         {
-            for (int i = 0; i < stack.Children.Count; i++)
-            {
-                DisposeVisualTree(stack.Children[i]);
-            }
-        }
-        else if (view is UI.Layouts.ScrollView scroll)
-        {
-            DisposeVisualTree(scroll.Content);
-        }
-        else if (view is UI.Navigation.MobilePage page)
-        {
-            DisposeVisualTree(page.Content);
-        }
-        else if (view is UI.Navigation.NavigationStack nav)
-        {
-            foreach (var p in nav)
-            {
-                DisposeVisualTree(p);
-            }
+            DisposeVisualTree(view.GetVisualChild(i));
         }
 
         if (view is IDisposable disposable)

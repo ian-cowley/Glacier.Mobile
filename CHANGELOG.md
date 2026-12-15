@@ -2,6 +2,15 @@
 
 All notable changes to `Glacier.Mobile` are documented here.
 
+## v2.0.0
+
+- **Real GPU Vulkan Swapchain & Honest Metal Gating:** Implemented `[LibraryImport]` `VK_KHR_swapchain` + `SkiaSharp 2.88.9` `GRContext.CreateVulkan` in `VulkanMobileSwapchain` (supporting live WSI surfaces with Android `preTransform` + offscreen Vulkan GPU surfaces, throwing loudly when `AllowHeadlessFallback == false`). Updated `MetalMobileSwapchain` (`CAMetalLayer`/`MTLCommandQueue`) with honest `PlatformNotSupportedException` gating on non-Apple hosts.
+- **120Hz Frame Pacing, SafeArea & Dirty-Tree Invalidation:** Extended `DisplayMetrics` (`SafeAreaInsets`, `ImeInsets`, `Orientation`, VRR min/max Hz), added `IFramePacer` (`FixedStepFramePacer`, `#if ANDROID` `AndroidChoreographerPacer`, `#if IOS` `IosDisplayLinkPacer`), dirty-tree invalidation in `MobileView` / `MobileApplication.Step` (skipping idle frames), and zero-allocation `GetVisualChild` disposal.
+- **`Glacier.Onnx` Edge AI Integration & Thermal Governance:** Replaced OS-guessing in `EdgeDeviceProfile.DetectCurrent` with honest hardware/SIMD probing (`AVX-512+VNNI`, `AVX2`, `ARM64 NEON+DotProd`). Added `GlacierOnnxEdgeRunner` (`GraphSession` + `ExecutionWorkspace`, `Float32`/`Float16`/`Int8`/`UInt8`), zero-lock-per-item `InferBatch`, bounded `Channel<T>` `InferAsync`, and `IThermalMonitor` throttling.
+- **32B Touch Pipeline, `GestureArena` & SIMD Springs:** Upgraded `TouchEvent` / `TouchSnapshot` to 32 bytes (`Pressure`, `ToolType`, `Flags`), added `GestureArena` disambiguation, `8dp` `TouchSlop` in `PanGestureRecognizer`, multi-tap `TapGestureRecognizer.NumberOfTapsRequired`, `LongPressGestureRecognizer`, `TouchResampler`, and SIMD `GestureKernels` (`StepSpringBatch`, `ComputeRubberBandOffset`).
+- **P1 Layouts, Virtualization, HarfBuzz Text/IME, Core Widgets & Semantics:** Added `FlexLayout`, `GridLayout`, `SafeAreaView`, `SpringAnimation`, fixed `StackLayout` invisible-child spacing, added `VirtualList` (recycled viewport pool, `0 B/frame` steady-state, `PolarisTableVirtualAdapter`), horizontal/bouncing `ScrollView`, static-cached `PlotView`, `HarfBuzzSharp 7.3.0.3` `TextShaper`, multi-line `Label` (Android/iOS fonts), `TextInput` + `ITextInputBridge` (`AndroidImeBridge`/`IosTextInputBridge`), `Switch`, `CheckBox`, `Slider`, `ProgressBar`, `ImageView`, `Card`, `Icon`, `TabBar`, `BottomSheet`, `ModalDialog`, spring `NavigationStack`, and `SemanticsTree` + TalkBack/VoiceOver bridges.
+- **Native AOT & Analyzer Hygiene:** Bumped package version to `2.0.0` with `<EnableTrimAnalyzer>true</EnableTrimAnalyzer>` and `<EnableAotAnalyzer>true</EnableAotAnalyzer>` (`0` `IL2xxx`/`IL3xxx` warnings).
+
 ## v1.2.0
 
 - Added opt-in `EnableMobilePlatformTargets=true` MSBuild multi-targeting (`net10.0;net10.0-android;net10.0-ios`) while keeping `net10.0` as the default portable target.

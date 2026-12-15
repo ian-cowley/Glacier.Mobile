@@ -10,23 +10,24 @@
     <LangVersion>preview</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <TieredPGO>true</TieredPGO>
-    <ServerGarbageCollection>true</ServerGarbageCollection>
     <NoWarn>$(NoWarn);CS1591;CS8981</NoWarn>
 
     <!-- NuGet Package Properties -->
     <PackageId>Glacier.Mobile</PackageId>
-    <Version>1.2.0</Version>
-    <PackageReleaseNotes>v1.2.0: Added opt-in EnableMobilePlatformTargets multi-targeting (net10.0;net10.0-android;net10.0-ios), Native AOT edge publish profiles (linux-arm64, osx-arm64 with PublishTrimmed and OptimizationPreference=Size), MetalMobileSwapchain, VulkanMobileSwapchain, and EdgeInferenceHost.</PackageReleaseNotes>
+    <Version>2.0.0</Version>
+    <PackageReleaseNotes>v2.0.0: Real GPU-backed VulkanMobileSwapchain (VK_KHR_swapchain + GRContext.CreateVulkan), honest Apple MetalMobileSwapchain gating, 120Hz AChoreographer/CADisplayLink frame pacers, DisplayMetrics SafeArea/IME/VRR, dirty-tree invalidation, Glacier.Onnx EdgeInferenceHost integration with Int8/Float16/InferAsync/thermal governance, GestureArena + touch slop + SIMD spring/rubber-band kernels, Flex/Grid/SafeArea layouts, VirtualList recycling, HarfBuzzSharp TextShaper + TextInput/IME, core widget kit, and TalkBack/VoiceOver SemanticsTree.</PackageReleaseNotes>
     <Authors>Ian Cowley</Authors>
     <Company>Glacier High-Performance Ecosystem</Company>
-    <Description>High-performance headless mobile UI, layout, and touch/gesture pipeline core for .NET 10 Native AOT. Zero-allocation touch ring buffer, SIMD gesture inertia kernels, and SkiaSharp software/swapchain composition core.</Description>
+    <Description>High-performance .NET 10 Native AOT mobile UI, layout, gesture/spring physics, GPU swapchain HAL, and Glacier.Onnx edge inference engine.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/ian-cowley/Glacier.Mobile</PackageProjectUrl>
     <RepositoryUrl>https://github.com/ian-cowley/Glacier.Mobile.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>mobile;ui;gestures;touch;aot;nativeaot;skiasharp;headless;metal;vulkan;edge;simd;net10;glacier</PackageTags>
+    <PackageTags>mobile;ui;gestures;touch;aot;nativeaot;skiasharp;harfbuzz;vulkan;metal;edge;onnx;simd;net10;glacier</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
@@ -42,6 +43,7 @@
 
   <ItemGroup>
     <PackageReference Include="SkiaSharp" />
+    <PackageReference Include="HarfBuzzSharp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Glacier.Polaris/src/Glacier.Polaris/Glacier.Polaris.csproj" Condition="Exists('../../../Glacier.Polaris/src/Glacier.Polaris/Glacier.Polaris.csproj') and '$(UseLocalProjectReferences)' != 'false'" />
@@ -49,5 +51,8 @@
 
     <ProjectReference Include="../../../Glacier.Plot/src/Glacier.Plot/Glacier.Plot.csproj" Condition="Exists('../../../Glacier.Plot/src/Glacier.Plot/Glacier.Plot.csproj') and '$(UseLocalProjectReferences)' != 'false'" />
     <PackageReference Include="Glacier.Plot" Condition="!Exists('../../../Glacier.Plot/src/Glacier.Plot/Glacier.Plot.csproj') or '$(UseLocalProjectReferences)' == 'false'" />
+
+    <ProjectReference Include="../../../Glacier.Onnx/src/Glacier.Onnx/Glacier.Onnx.csproj" Condition="Exists('../../../Glacier.Onnx/src/Glacier.Onnx/Glacier.Onnx.csproj') and '$(UseLocalProjectReferences)' != 'false'" />
+    <PackageReference Include="Glacier.Onnx" Condition="!Exists('../../../Glacier.Onnx/src/Glacier.Onnx/Glacier.Onnx.csproj') or '$(UseLocalProjectReferences)' == 'false'" />
   </ItemGroup>
 </Project>

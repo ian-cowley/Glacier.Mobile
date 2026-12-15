@@ -2,30 +2,177 @@ namespace Glacier.Mobile.UI;
 
 using System;
 using System.Collections.Generic;
+using Glacier.Mobile.Accessibility;
 using Glacier.Mobile.Input;
 using SkiaSharp;
 
 /// <summary>
 /// Base class for all retained-mode visual elements in Glacier.Mobile.
-/// Provides layout measurement, hit-testing, touch bubbling, and SkiaSharp rendering.
+/// Provides dirty-tracked layout measurement, hit-testing, gesture arena touch bubbling,
+/// transform/opacity rendering, and accessibility semantics projection.
 /// </summary>
 public abstract class MobileView
 {
-    public float X { get; set; }
-    public float Y { get; set; }
-    public float Width { get; set; } = float.NaN;
-    public float Height { get; set; } = float.NaN;
+    private float _x;
+    private float _y;
+    private float _width = float.NaN;
+    private float _height = float.NaN;
+    private Thickness _margin = Thickness.Zero;
+    private Thickness _padding = Thickness.Zero;
+    private Color4 _backgroundColor = Color4.Transparent;
+    private bool _isVisible = true;
+    private bool _isEnabled = true;
+    private float _opacity = 1.0f;
+    private float _translationX;
+    private float _translationY;
+    private float _scaleX = 1.0f;
+    private float _scaleY = 1.0f;
+    private float _rotationDegrees;
+    private bool _clipToBounds;
+    private bool _isFocused;
+
+    public float X
+    {
+        get => _x;
+        set { if (_x != value) { _x = value; InvalidateRender(); } }
+    }
+
+    public float Y
+    {
+        get => _y;
+        set { if (_y != value) { _y = value; InvalidateRender(); } }
+    }
+
+    public float Width
+    {
+        get => _width;
+        set { if (!(_width.Equals(value))) { _width = value; InvalidateMeasure(); } }
+    }
+
+    public float Height
+    {
+        get => _height;
+        set { if (!(_height.Equals(value))) { _height = value; InvalidateMeasure(); } }
+    }
+
     public float ActualWidth { get; protected set; }
     public float ActualHeight { get; protected set; }
 
-    public Thickness Margin { get; set; } = Thickness.Zero;
-    public Thickness Padding { get; set; } = Thickness.Zero;
-    public Color4 BackgroundColor { get; set; } = Color4.Transparent;
-    public bool IsVisible { get; set; } = true;
-    public bool IsEnabled { get; set; } = true;
+    public Thickness Margin
+    {
+        get => _margin;
+        set { if (_margin != value) { _margin = value; InvalidateMeasure(); } }
+    }
+
+    public Thickness Padding
+    {
+        get => _padding;
+        set { if (_padding != value) { _padding = value; InvalidateMeasure(); } }
+    }
+
+    public Color4 BackgroundColor
+    {
+        get => _backgroundColor;
+        set { if (_backgroundColor != value) { _backgroundColor = value; InvalidateRender(); } }
+    }
+
+    public bool IsVisible
+    {
+        get => _isVisible;
+        set { if (_isVisible != value) { _isVisible = value; InvalidateMeasure(); } }
+    }
+
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set { if (_isEnabled != value) { _isEnabled = value; InvalidateRender(); } }
+    }
+
+    public float Opacity
+    {
+        get => _opacity;
+        set { float c = Math.Clamp(value, 0f, 1f); if (_opacity != c) { _opacity = c; InvalidateRender(); } }
+    }
+
+    public float TranslationX
+    {
+        get => _translationX;
+        set { if (_translationX != value) { _translationX = value; InvalidateRender(); } }
+    }
+
+    public float TranslationY
+    {
+        get => _translationY;
+        set { if (_translationY != value) { _translationY = value; InvalidateRender(); } }
+    }
+
+    public float ScaleX
+    {
+        get => _scaleX;
+        set { if (_scaleX != value) { _scaleX = value; InvalidateRender(); } }
+    }
+
+    public float ScaleY
+    {
+        get => _scaleY;
+        set { if (_scaleY != value) { _scaleY = value; InvalidateRender(); } }
+    }
+
+    public float RotationDegrees
+    {
+        get => _rotationDegrees;
+        set { if (_rotationDegrees != value) { _rotationDegrees = value; InvalidateRender(); } }
+    }
+
+    public bool ClipToBounds
+    {
+        get => _clipToBounds;
+        set { if (_clipToBounds != value) { _clipToBounds = value; InvalidateRender(); } }
+    }
+
+    public bool IsFocused
+    {
+        get => _isFocused;
+        set { if (_isFocused != value) { _isFocused = value; InvalidateRender(); } }
+    }
+
+    public bool IsMeasureDirty { get; private set; } = true;
+    public bool IsRenderDirty { get; private set; } = true;
+
+    public string? AccessibilityLabel { get; set; }
+    public string? AccessibilityHint { get; set; }
+    public SemanticsRole AccessibilityRole { get; set; } = SemanticsRole.None;
 
     public MobileView? Parent { get; internal set; }
     public List<IGestureRecognizer> GestureRecognizers { get; } = new();
+
+    protected internal virtual int VisualChildCount => 0;
+    protected internal virtual MobileView GetVisualChild(int index) => throw new ArgumentOutOfRangeException(nameof(index));
+    protected internal virtual bool HasActiveAnimations => false;
+
+    public void InvalidateMeasure()
+    {
+        IsMeasureDirty = true;
+        IsRenderDirty = true;
+        Parent?.InvalidateMeasure();
+    }
+
+    public void InvalidateRender()
+    {
+        IsRenderDirty = true;
+        Parent?.InvalidateRender();
+    }
+
+    internal void ClearDirtyFlags()
+    {
+        IsMeasureDirty = false;
+        IsRenderDirty = false;
+        int count = VisualChildCount;
+        for (int i = 0; i < count; i++)
+        {
+            GetVisualChild(i).ClearDirtyFlags();
+        }
+    }
 
     public virtual void Measure(float availableWidth, float availableHeight)
     {
@@ -37,27 +184,73 @@ public abstract class MobileView
 
     public virtual void Arrange(float x, float y, float width, float height)
     {
-        X = x + Margin.Left;
-        Y = y + Margin.Top;
+        _x = x + Margin.Left;
+        _y = y + Margin.Top;
         ActualWidth = !float.IsNaN(Width) ? MathF.Max(0f, Width) : MathF.Max(0f, width - Margin.Horizontal);
         ActualHeight = !float.IsNaN(Height) ? MathF.Max(0f, Height) : MathF.Max(0f, height - Margin.Vertical);
     }
 
+    protected bool RequiresCanvasLayer =>
+        _opacity < 0.999f ||
+        _translationX != 0f ||
+        _translationY != 0f ||
+        _scaleX != 1f ||
+        _scaleY != 1f ||
+        _rotationDegrees != 0f ||
+        _clipToBounds;
+
+    protected void PushCanvasState(SKCanvas canvas)
+    {
+        canvas.Save();
+        if (_translationX != 0f || _translationY != 0f)
+            canvas.Translate(_translationX, _translationY);
+
+        if (_scaleX != 1f || _scaleY != 1f || _rotationDegrees != 0f)
+        {
+            float cx = _x + ActualWidth * 0.5f;
+            float cy = _y + ActualHeight * 0.5f;
+            canvas.Translate(cx, cy);
+            if (_rotationDegrees != 0f) canvas.RotateDegrees(_rotationDegrees);
+            if (_scaleX != 1f || _scaleY != 1f) canvas.Scale(_scaleX, _scaleY);
+            canvas.Translate(-cx, -cy);
+        }
+
+        if (_clipToBounds)
+            canvas.ClipRect(new SKRect(_x, _y, _x + ActualWidth, _y + ActualHeight));
+    }
+
     public virtual void Render(SKCanvas canvas)
     {
-        if (!IsVisible) return;
+        if (!IsVisible || _opacity <= 0.001f) return;
+
+        bool pushed = false;
+        if (RequiresCanvasLayer)
+        {
+            PushCanvasState(canvas);
+            pushed = true;
+        }
 
         if (BackgroundColor.A > 0)
         {
-            var paint = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: false);
-            canvas.DrawRect(X, Y, ActualWidth, ActualHeight, paint);
+            var col = _opacity < 0.999f
+                ? new SKColor(BackgroundColor.R, BackgroundColor.G, BackgroundColor.B, (byte)(BackgroundColor.A * _opacity))
+                : BackgroundColor.ToSKColor();
+            var paint = SkiaScratchCache.AcquireFillPaint(col, isAntialias: false);
+            canvas.DrawRect(_x, _y, ActualWidth, ActualHeight, paint);
+        }
+
+        if (pushed)
+        {
+            canvas.Restore();
         }
     }
 
     public virtual MobileView? HitTest(float px, float py)
     {
         if (!IsVisible || !IsEnabled) return null;
-        if (px >= X && px <= X + ActualWidth && py >= Y && py <= Y + ActualHeight)
+        float lx = px - _translationX;
+        float ly = py - _translationY;
+        if (lx >= _x && lx <= _x + ActualWidth && ly >= _y && ly <= _y + ActualHeight)
         {
             return this;
         }
@@ -70,23 +263,70 @@ public abstract class MobileView
 
     public virtual void ProcessTouch(in TouchEvent touch)
     {
+        ProcessTouchWithArena(in touch, arena: null);
+    }
+
+    internal virtual void ProcessTouchWithArena(in TouchEvent touch, GestureArena? arena)
+    {
         bool consumed = false;
         for (int i = 0; i < GestureRecognizers.Count; i++)
         {
             var recognizer = GestureRecognizers[i];
+            if (arena != null && touch.Phase == TouchPhase.Began)
+            {
+                arena.AddCompetitor(touch.PointerId, recognizer);
+            }
+
+            if (arena != null)
+            {
+                var winner = arena.GetWinner(touch.PointerId);
+                if (winner != null && !ReferenceEquals(winner, recognizer))
+                    continue;
+            }
+
             recognizer.ProcessTouch(in touch);
-            if (recognizer is PanGestureRecognizer or PinchGestureRecognizer)
+
+            if (recognizer is PanGestureRecognizer or PinchGestureRecognizer or LongPressGestureRecognizer)
             {
                 if (recognizer.State == GestureState.Began || recognizer.State == GestureState.Changed)
                 {
                     consumed = true;
+                    arena?.TryClaim(touch.PointerId, recognizer);
                 }
             }
         }
 
         if (!consumed)
         {
-            Parent?.ProcessTouch(in touch);
+            Parent?.ProcessTouchWithArena(in touch, arena);
+        }
+    }
+
+    public virtual void CollectSemantics(SemanticsTreeBuilder builder, int parentId, float offsetX = 0f, float offsetY = 0f)
+    {
+        if (!IsVisible) return;
+
+        int myParent = parentId;
+        if (AccessibilityRole != SemanticsRole.None || !string.IsNullOrEmpty(AccessibilityLabel))
+        {
+            var flags = IsEnabled ? SemanticsFlags.Enabled : SemanticsFlags.None;
+            if (_isFocused) flags |= SemanticsFlags.Focused;
+
+            myParent = builder.AddNode(
+                parentId,
+                AccessibilityRole,
+                AccessibilityLabel ?? string.Empty,
+                string.Empty,
+                AccessibilityHint ?? string.Empty,
+                flags,
+                SemanticsActions.None,
+                new SemanticsBounds(_x + offsetX + _translationX, _y + offsetY + _translationY, ActualWidth, ActualHeight));
+        }
+
+        int count = VisualChildCount;
+        for (int i = 0; i < count; i++)
+        {
+            GetVisualChild(i).CollectSemantics(builder, myParent, offsetX + _translationX, offsetY + _translationY);
         }
     }
 }

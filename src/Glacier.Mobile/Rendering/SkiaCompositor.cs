@@ -5,9 +5,9 @@ using Glacier.Mobile.UI;
 using SkiaSharp;
 
 /// <summary>
-/// SkiaSharp visual-tree compositor rendering either via an IMobileSwapchain HAL
-/// (currently CPU HeadlessSwapchain / HeadlessCompositor; no GRContext Vulkan/Metal backend included)
-/// or directly to an external SKCanvas.
+/// SkiaSharp visual-tree compositor rendering via an <see cref="IMobileSwapchain"/> HAL
+/// (<see cref="VulkanMobileSwapchain"/> with <see cref="GRContext"/>, <see cref="MetalMobileSwapchain"/>,
+/// or <see cref="HeadlessSwapchain"/>) or directly to an external <see cref="SKCanvas"/>.
 /// </summary>
 public sealed class SkiaCompositor : ICompositor
 {
@@ -17,6 +17,7 @@ public sealed class SkiaCompositor : ICompositor
     private bool _disposed;
 
     public IMobileSwapchain? Swapchain { get; }
+    public bool ApplyDensityScale { get; set; }
 
     public SkiaCompositor(SKCanvas canvas, bool ownsCanvas = false)
     {
@@ -52,7 +53,22 @@ public sealed class SkiaCompositor : ICompositor
 
         root.Measure(width, height);
         root.Arrange(0f, 0f, width, height);
+
+        bool pushed = false;
+        if (ApplyDensityScale && Swapchain != null && Swapchain.DensityScale > 0f && MathF.Abs(Swapchain.DensityScale - 1.0f) > 0.001f)
+        {
+            canvas.Save();
+            canvas.Scale(Swapchain.DensityScale);
+            pushed = true;
+        }
+
         root.Render(canvas);
+        root.ClearDirtyFlags();
+
+        if (pushed)
+        {
+            canvas.Restore();
+        }
     }
 
     public void EndFrame()

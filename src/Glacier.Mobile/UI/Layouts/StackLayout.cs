@@ -3,7 +3,6 @@ namespace Glacier.Mobile.UI.Layouts;
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Glacier.Mobile.Input;
 using SkiaSharp;
 
 public enum StackOrientation : byte
@@ -12,21 +11,65 @@ public enum StackOrientation : byte
     Horizontal
 }
 
+public enum CrossAxisAlignment : byte
+{
+    Stretch,
+    Start,
+    Center,
+    End
+}
+
 /// <summary>
 /// High-throughput linear layout container for organizing children sequentially.
 /// </summary>
 public class StackLayout : MobileView, IEnumerable<MobileView>
 {
     protected readonly List<MobileView> _children = new();
+    private StackOrientation _orientation = StackOrientation.Vertical;
+    private float _spacing = 8f;
+    private CrossAxisAlignment _crossAlignment = CrossAxisAlignment.Stretch;
 
-    public StackOrientation Orientation { get; set; } = StackOrientation.Vertical;
-    public float Spacing { get; set; } = 8f;
+    public StackOrientation Orientation
+    {
+        get => _orientation;
+        set { if (_orientation != value) { _orientation = value; InvalidateMeasure(); } }
+    }
+
+    public float Spacing
+    {
+        get => _spacing;
+        set { if (_spacing != value) { _spacing = value; InvalidateMeasure(); } }
+    }
+
+    public CrossAxisAlignment CrossAlignment
+    {
+        get => _crossAlignment;
+        set { if (_crossAlignment != value) { _crossAlignment = value; InvalidateMeasure(); } }
+    }
+
     public IReadOnlyList<MobileView> Children => _children;
+
+    protected internal override int VisualChildCount => _children.Count;
+    protected internal override MobileView GetVisualChild(int index) => _children[index];
+
+    protected internal override bool HasActiveAnimations
+    {
+        get
+        {
+            for (int i = 0; i < _children.Count; i++)
+            {
+                if (_children[i].IsVisible && _children[i].HasActiveAnimations) return true;
+            }
+            return false;
+        }
+    }
 
     public void Add(MobileView child)
     {
+        ArgumentNullException.ThrowIfNull(child);
         child.Parent = this;
         _children.Add(child);
+        InvalidateMeasure();
     }
 
     public bool Remove(MobileView child)
@@ -34,6 +77,7 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
         if (_children.Remove(child))
         {
             child.Parent = null;
+            InvalidateMeasure();
             return true;
         }
         return false;
@@ -43,6 +87,7 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
     {
         foreach (var c in _children) c.Parent = null;
         _children.Clear();
+        InvalidateMeasure();
     }
 
     public override void Measure(float availableWidth, float availableHeight)
@@ -52,6 +97,7 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
 
         float totalW = 0f;
         float totalH = 0f;
+        int visibleIndex = 0;
 
         for (int i = 0; i < _children.Count; i++)
         {
@@ -62,14 +108,15 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
 
             if (Orientation == StackOrientation.Vertical)
             {
-                totalH += child.ActualHeight + (i > 0 ? Spacing : 0f);
+                totalH += child.ActualHeight + (visibleIndex > 0 ? Spacing : 0f);
                 totalW = MathF.Max(totalW, child.ActualWidth);
             }
             else
             {
-                totalW += child.ActualWidth + (i > 0 ? Spacing : 0f);
+                totalW += child.ActualWidth + (visibleIndex > 0 ? Spacing : 0f);
                 totalH = MathF.Max(totalH, child.ActualHeight);
             }
+            visibleIndex++;
         }
 
         ActualWidth = !float.IsNaN(Width) ? Width : totalW + Padding.Horizontal;
@@ -96,14 +143,30 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
 
             if (Orientation == StackOrientation.Vertical)
             {
-                float childW = !float.IsNaN(child.Width) ? child.Width : innerW;
-                child.Arrange(curX, curY, childW, child.ActualHeight);
+                float childW = !float.IsNaN(child.Width)
+                    ? child.Width
+                    : (_crossAlignment == CrossAxisAlignment.Stretch ? innerW : MathF.Min(innerW, child.ActualWidth));
+                float offsetX = _crossAlignment switch
+                {
+                    CrossAxisAlignment.Center => curX + (innerW - childW) * 0.5f,
+                    CrossAxisAlignment.End => curX + (innerW - childW),
+                    _ => curX
+                };
+                child.Arrange(offsetX, curY, childW, child.ActualHeight);
                 curY += child.ActualHeight + Spacing;
             }
             else
             {
-                float childH = !float.IsNaN(child.Height) ? child.Height : innerH;
-                child.Arrange(curX, curY, child.ActualWidth, childH);
+                float childH = !float.IsNaN(child.Height)
+                    ? child.Height
+                    : (_crossAlignment == CrossAxisAlignment.Stretch ? innerH : MathF.Min(innerH, child.ActualHeight));
+                float offsetY = _crossAlignment switch
+                {
+                    CrossAxisAlignment.Center => curY + (innerH - childH) * 0.5f,
+                    CrossAxisAlignment.End => curY + (innerH - childH),
+                    _ => curY
+                };
+                child.Arrange(curX, offsetY, child.ActualWidth, childH);
                 curX += child.ActualWidth + Spacing;
             }
         }
@@ -122,6 +185,7 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
 
     public override void Render(SKCanvas canvas)
     {
+        if (!IsVisible || Opacity <= 0.001f) return;
         base.Render(canvas);
         for (int i = 0; i < _children.Count; i++)
         {
