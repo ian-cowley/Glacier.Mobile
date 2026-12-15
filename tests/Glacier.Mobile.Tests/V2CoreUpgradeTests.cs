@@ -58,31 +58,46 @@ public sealed unsafe partial class V2CoreUpgradeTests
             return;
 
         // Real hardware Vulkan + Skia GRContext offscreen GPU path
-        using var offscreen = VulkanMobileSwapchain.CreateOffscreenGpu(393, 852);
-        Assert.True(offscreen.IsHardwareBacked);
-        Assert.False(offscreen.IsSoftwareFallback);
-        Assert.Equal(SwapchainBackendKind.VulkanGpu, offscreen.BackendKind);
-        Assert.NotNull(offscreen.GraphicsContext);
-        Assert.False(string.IsNullOrWhiteSpace(offscreen.ActiveDeviceName));
-
-        using var compositor = new SkiaCompositor(offscreen);
-        var root = new Column(8f)
+        VulkanMobileSwapchain offscreen;
+        try
         {
-            BackgroundColor = Color4.DarkBackground,
-        };
-        root.Add(new Header("Vulkan GRContext Live"));
-        root.Add(new Button("GPU Button"));
-
-        for (int i = 0; i < 3; i++)
-        {
-            compositor.BeginFrame();
-            compositor.RenderTree(root, 393f, 852f);
-            compositor.EndFrame();
+            offscreen = VulkanMobileSwapchain.CreateOffscreenGpu(393, 852);
         }
-        Assert.Equal(3, offscreen.PresentedFrameCount);
-        using var bmp = offscreen.GetCurrentFrontBitmap();
-        Assert.Equal(393, bmp.Width);
-        Assert.Equal(852, bmp.Height);
+        catch (InvalidOperationException ex) when (
+            ex.Message.Contains("VkResult -9", StringComparison.Ordinal) ||
+            ex.Message.Contains("No Vulkan physical devices", StringComparison.OrdinalIgnoreCase))
+        {
+            // Headless CI VMs often ship vulkan-1.dll/libvulkan.so.1 with zero ICD GPU drivers.
+            return;
+        }
+
+        using (offscreen)
+        {
+            Assert.True(offscreen.IsHardwareBacked);
+            Assert.False(offscreen.IsSoftwareFallback);
+            Assert.Equal(SwapchainBackendKind.VulkanGpu, offscreen.BackendKind);
+            Assert.NotNull(offscreen.GraphicsContext);
+            Assert.False(string.IsNullOrWhiteSpace(offscreen.ActiveDeviceName));
+
+            using var compositor = new SkiaCompositor(offscreen);
+            var root = new Column(8f)
+            {
+                BackgroundColor = Color4.DarkBackground,
+            };
+            root.Add(new Header("Vulkan GRContext Live"));
+            root.Add(new Button("GPU Button"));
+
+            for (int i = 0; i < 3; i++)
+            {
+                compositor.BeginFrame();
+                compositor.RenderTree(root, 393f, 852f);
+                compositor.EndFrame();
+            }
+            Assert.Equal(3, offscreen.PresentedFrameCount);
+            using var bmp = offscreen.GetCurrentFrontBitmap();
+            Assert.Equal(393, bmp.Width);
+            Assert.Equal(852, bmp.Height);
+        }
     }
 
     [Fact]
@@ -115,37 +130,52 @@ public sealed unsafe partial class V2CoreUpgradeTests
                 PresentMode: VulkanPresentMode.Fifo,
                 AllowHeadlessFallback: false);
 
-            using var swapchain = new VulkanMobileSwapchain(surface: desc, imageCount: 3);
-            Assert.True(swapchain.IsHardwareBacked);
-            Assert.Equal(SwapchainBackendKind.VulkanGpu, swapchain.BackendKind);
-            Assert.NotNull(swapchain.GraphicsContext);
-            Assert.NotEqual(0UL, swapchain.SwapchainHandle);
-
-            using var compositor = new SkiaCompositor(swapchain);
-            var screen = new Screen("VulkanWSI")
+            VulkanMobileSwapchain swapchain;
+            try
             {
-                Content = new Column(10f)
+                swapchain = new VulkanMobileSwapchain(surface: desc, imageCount: 3);
+            }
+            catch (InvalidOperationException ex) when (
+                ex.Message.Contains("VkResult -9", StringComparison.Ordinal) ||
+                ex.Message.Contains("No Vulkan physical devices", StringComparison.OrdinalIgnoreCase))
+            {
+                // Headless CI VMs often ship vulkan-1.dll with zero ICD GPU drivers.
+                return;
+            }
+
+            using (swapchain)
+            {
+                Assert.True(swapchain.IsHardwareBacked);
+                Assert.Equal(SwapchainBackendKind.VulkanGpu, swapchain.BackendKind);
+                Assert.NotNull(swapchain.GraphicsContext);
+                Assert.NotEqual(0UL, swapchain.SwapchainHandle);
+
+                using var compositor = new SkiaCompositor(swapchain);
+                var screen = new Screen("VulkanWSI")
                 {
-                    new Header("Real WSI Swapchain"),
-                    new Label(swapchain.ActiveDeviceName)
-                }
-            };
+                    Content = new Column(10f)
+                    {
+                        new Header("Real WSI Swapchain"),
+                        new Label(swapchain.ActiveDeviceName)
+                    }
+                };
 
-            for (int f = 0; f < 5; f++)
-            {
+                for (int f = 0; f < 5; f++)
+                {
+                    compositor.BeginFrame();
+                    compositor.RenderTree(screen, swapchain.Width, swapchain.Height);
+                    compositor.EndFrame();
+                }
+                Assert.Equal(5, swapchain.PresentedFrameCount);
+
+                swapchain.Resize(480, 960, 3.0f);
+                Assert.Equal(1, swapchain.ResizeCount);
+
                 compositor.BeginFrame();
                 compositor.RenderTree(screen, swapchain.Width, swapchain.Height);
                 compositor.EndFrame();
+                Assert.Equal(6, swapchain.PresentedFrameCount);
             }
-            Assert.Equal(5, swapchain.PresentedFrameCount);
-
-            swapchain.Resize(480, 960, 3.0f);
-            Assert.Equal(1, swapchain.ResizeCount);
-
-            compositor.BeginFrame();
-            compositor.RenderTree(screen, swapchain.Width, swapchain.Height);
-            compositor.EndFrame();
-            Assert.Equal(6, swapchain.PresentedFrameCount);
         }
         finally
         {
