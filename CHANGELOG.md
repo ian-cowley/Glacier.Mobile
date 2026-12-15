@@ -2,6 +2,11 @@
 
 All notable changes to `Glacier.Mobile` are documented here.
 
+## v2.0.1
+
+- Updated upstream `Glacier.Graphics` and `Glacier.Plot` NuGet dependencies to `2.0.0`.
+- Refreshed `docs/architecture.md`, `docs/manual.md`, and `docs/tutorials/01_getting_started.md` for `v2.0` Vulkan swapchains, `GestureArena`, `FlexLayout`/`GridLayout`/`VirtualList`, `HarfBuzzSharp` text shaping, `GlacierOnnxEdgeRunner`, and `2.0.0` dependencies.
+
 ## v2.0.0
 
 - **Real GPU Vulkan Swapchain & Honest Metal Gating:** Implemented `[LibraryImport]` `VK_KHR_swapchain` + `SkiaSharp 2.88.9` `GRContext.CreateVulkan` in `VulkanMobileSwapchain` (supporting live WSI surfaces with Android `preTransform` + offscreen Vulkan GPU surfaces, throwing loudly when `AllowHeadlessFallback == false`). Updated `MetalMobileSwapchain` (`CAMetalLayer`/`MTLCommandQueue`) with honest `PlatformNotSupportedException` gating on non-Apple hosts.

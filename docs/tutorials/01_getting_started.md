@@ -1,6 +1,6 @@
 # Tutorial: Getting Started with Glacier.Mobile
 
-This guide walks through building `Glacier.Mobile`, running the headless mobile dashboard sample, and publishing an edge Native AOT binary.
+This guide walks through building `Glacier.Mobile` (`v2.0.1` with `Glacier.Graphics 2.0.0`, `Glacier.Plot 2.0.0`, and `Glacier.Onnx 2.0.0`), running the headless mobile dashboard sample, wiring a `VirtualList` + `EdgeInferenceHost`, and publishing a Native AOT edge binary.
 
 ## Prerequisites
 
@@ -24,9 +24,9 @@ Execute `Glacier.Mobile.Sample` to render the `TelemetryMobileApp` view tree off
 dotnet run --project samples/Glacier.Mobile.Sample/Glacier.Mobile.Sample.csproj -c Release
 ```
 
-## Step 3: Dispatch Touch Input and Run Edge Inference
+## Step 3: Dispatch Touch Input and Run `Glacier.Onnx` Edge Inference
 
-In your own app, combine `TouchRingBuffer` + `MobileApplication.Step(dt)` with `EdgeInferenceHost`:
+Combine `TouchRingBuffer` + `MobileApplication.Step(dt)` with `EdgeInferenceHost` (using `GlacierOnnxEdgeRunner` for `.onnx`/`.tflite` `GraphSession` models or `DelegateEdgeModelRunner` for custom kernels):
 
 ```csharp
 using Glacier.Mobile.Edge;
@@ -54,4 +54,4 @@ dotnet publish src/Glacier.Mobile/Glacier.Mobile.csproj -p:PublishProfile=linux-
 dotnet build src/Glacier.Mobile/Glacier.Mobile.csproj -c Release -p:EnableMobilePlatformTargets=true
 ```
 
-Read [`docs/manual.md`](../manual.md) for `NavigationStack`, `GestureKernels`, `MetalMobileSwapchain`, and `VulkanMobileSwapchain`.
+Read [`docs/manual.md`](../manual.md) for `FlexLayout`, `GridLayout`, `VirtualList`, `GestureArena`, `VulkanMobileSwapchain`, `GlacierOnnxEdgeRunner`, and `SemanticsTree`, and [`docs/benchmarks.md`](../benchmarks.md) for `v2.0` Release measurements.
