@@ -1,13 +1,12 @@
 namespace Glacier.Mobile.Rendering;
 
 using System;
-using System.IO;
 using Glacier.Mobile.UI;
 using SkiaSharp;
 
 /// <summary>
 /// Deterministic headless software compositor for CI test runners, snapshot verification, and benchmarks.
-/// Utilizes a HeadlessSwapchain to decouple rendering from desktop canvas.
+/// Utilizes a <see cref="HeadlessSwapchain"/> to decouple rendering from desktop canvas.
 /// </summary>
 public sealed class HeadlessCompositor : ICompositor
 {
@@ -42,6 +41,7 @@ public sealed class HeadlessCompositor : ICompositor
         root.Measure(width, height);
         root.Arrange(0f, 0f, width, height);
         root.Render(_currentFrame.Canvas);
+        root.ClearDirtyFlags();
         RenderedFrameCount++;
     }
 

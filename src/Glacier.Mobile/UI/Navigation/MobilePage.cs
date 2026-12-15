@@ -11,6 +11,7 @@ public class MobilePage : MobileView
 {
     private MobileView? _content;
     public string Title { get; set; } = string.Empty;
+
     public MobileView? Content
     {
         get => _content;
@@ -19,8 +20,15 @@ public class MobilePage : MobileView
             if (_content != null) _content.Parent = null;
             _content = value;
             if (_content != null) _content.Parent = this;
+            InvalidateMeasure();
         }
     }
+
+    protected internal override int VisualChildCount => _content != null ? 1 : 0;
+    protected internal override MobileView GetVisualChild(int index)
+        => index == 0 && _content != null ? _content : throw new ArgumentOutOfRangeException(nameof(index));
+
+    protected internal override bool HasActiveAnimations => _content?.HasActiveAnimations ?? false;
 
     public MobilePage(string title = "")
     {
@@ -51,7 +59,7 @@ public class MobilePage : MobileView
 
     public override void Render(SKCanvas canvas)
     {
-        if (!IsVisible) return;
+        if (!IsVisible || Opacity <= 0.001f) return;
         base.Render(canvas);
         Content?.Render(canvas);
     }

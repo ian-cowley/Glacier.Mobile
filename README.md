@@ -10,9 +10,9 @@
 [![Website](https://img.shields.io/badge/Website-glaciersoftware.dev-06b6d4.svg)](https://glaciersoftware.dev/)
 [![Glacier Ecosystem](https://img.shields.io/badge/Glacier-Ecosystem-0891b2.svg)](https://github.com/ian-cowley/Glacier.Ecosystem)
 
-`Glacier.Mobile` is a cross-platform `.NET 10+` mobile UI layout tree, touch-dispatch pipeline, Metal/Vulkan swapchain HAL, and on-device `EdgeInferenceHost`. Default builds target `net10.0` for portable CI, while `-p:EnableMobilePlatformTargets=true` enables `net10.0-android` and `net10.0-ios`.
+`Glacier.Mobile` (`v2.0.0`) is a `.NET 10+` Native AOT mobile UI, layout, gesture/spring physics, GPU swapchain HAL, and `Glacier.Onnx` edge inference framework. Default builds target `net10.0` for portable CI, while `-p:EnableMobilePlatformTargets=true` enables `net10.0-android` and `net10.0-ios`.
 
-Inside the frame loop, OS touch events cross a cache-line-isolated SPSC `TouchRingBuffer`, drive `Tap`/`Pan`/`Pinch` recognizers and SIMD inertia kernels (`GestureKernels`), and composite `Polaris` telemetry and `PlotView` charts cleanly onto headless SkiaSharp or native swapchains.
+Inside the 120Hz frame loop, 32-byte `TouchSnapshot` events cross a cache-line-isolated SPSC `TouchRingBuffer`, pass through `TouchResampler` and `GestureArena` (`8dp` touch slop, `Tap`/`Pan`/`Pinch`/`LongPress`), drive SIMD `GestureKernels` (`Vector512`/ARM64 `AdvSimd` inertia and spring physics), lay out responsive `FlexLayout`/`GridLayout`/`VirtualList` trees with `HarfBuzzSharp` text shaping and `TextInput` IME support, export `SemanticsTree` accessibility nodes, and present onto `VulkanMobileSwapchain` (`VK_KHR_swapchain` + `GRContext.CreateVulkan`), `MetalMobileSwapchain` (`CAMetalLayer`, Apple hardware-gated), or headless `SkiaSharp` software buffers.
 
 ![Glacier.Mobile Overview](assets/overview.jpg)
 
@@ -53,13 +53,16 @@ public sealed class AppShell : MobileApplication
         {
             new Screen("Dashboard")
             {
-                Content = new ScrollView
+                Content = new SafeAreaView
                 {
-                    Content = new Column(spacing: 16f)
+                    Content = new ScrollView
                     {
-                        new Header("System Monitor"),
-                        telemetry,
-                        new Button("Export Snapshot", onClick: () => { })
+                        Content = new Column(spacing: 16f)
+                        {
+                            new Header("System Monitor"),
+                            telemetry,
+                            new Button("Export Snapshot", onClick: () => { })
+                        }
                     }
                 }
             }
@@ -72,36 +75,42 @@ public sealed class AppShell : MobileApplication
 
 | Area | Core Types | Highlights |
 | :--- | :--- | :--- |
-| **Views & Data Binding** | `MobileApplication`, `NavigationStack`, `ScrollView`, `TelemetryView`, `PlotView` | Zero-copy `Polaris` binding via `AsFloatMemory()` and pooled `PlotView` framebuffers |
-| **Touch & Gestures** | `TouchRingBuffer`, `TouchDispatcher`, `GestureKernels` | Lock-free 128B-padded SPSC queue, stack-only `TouchEvent`, `Vector512` inertia damping |
-| **Swapchain HAL** | `HeadlessCompositor`, `SkiaCompositor`, `VulkanMobileSwapchain`, `MetalMobileSwapchain` | Software Skia fallback for CI; `MetalMobileSwapchain` is experimental (not yet run on Apple hardware) |
-| **Edge Inference** | `EdgeInferenceHost`, `DelegateEdgeModelRunner`, `linux-arm64` / `osx-arm64` profiles | Zero-reflection `Span<float>` inference with memory-budget guards and thermal profiles |
+| **Layouts & Virtualization** | `FlexLayout`, `GridLayout`, `SafeAreaView`, `VirtualList`, `ScrollView`, `NavigationStack` | Viewport view recycling (`0 B/frame` steady-state for 100k rows), spring transitions, overscroll rubber-band bounce |
+| **Controls, Text & A11y** | `Label`, `TextInput`, `TextShaper`, `Button`, `Switch`, `CheckBox`, `Slider`, `ProgressBar`, `TabBar`, `BottomSheet`, `ModalDialog`, `SemanticsTree` | `HarfBuzzSharp` shaping & wrapping, `ITextInputBridge` IME, TalkBack `AccessibilityNodeProvider` & VoiceOver `UIAccessibilityContainer` |
+| **Touch & Physics** | `TouchRingBuffer`, `TouchResampler`, `GestureArena`, `GestureKernels` | 32B aligned `TouchEvent`, 128B-padded SPSC ring, `8dp` touch slop, `Vector512` / ARM64 `AdvSimd` FMA springs & damping |
+| **Swapchain HAL & Pacing** | `VulkanMobileSwapchain`, `MetalMobileSwapchain`, `HeadlessSwapchain`, `IFramePacer` | Real `[LibraryImport]` `VK_KHR_swapchain` + `GRContext.CreateVulkan` on Windows/Android; honest Apple `MetalMobileSwapchain` gating; `AChoreographer`/`CADisplayLink` |
+| **Edge AI (`Glacier.Onnx`)** | `EdgeInferenceHost`, `GlacierOnnxEdgeRunner`, `IThermalMonitor` | Honest SIMD/driver probing, zero-alloc `GraphSession`/`ExecutionWorkspace` (`Float32`/`Float16`/`Int8`/`UInt8`), bounded `Channel` `InferAsync`, thermal throttling |
 
 ## Benchmarks
 
-Measured in `Release` on Windows 11 (`AMD Ryzen AI 9 HX 370`, AVX-512) via `Glacier.Mobile.Benchmarks --standalone`:
+Measured in `Release` on Windows 11 (`AMD Ryzen AI 9 HX 370`, AVX-512, RTX 4060 Vulkan ICD) via `Glacier.Mobile.Benchmarks --standalone`:
 
-| Workload | Scope | Measured Latency | Throughput |
+| Workload | Scope | Measured Latency | Throughput / Alloc |
 | :--- | :--- | ---: | :--- |
-| Inertia Damping (`N=1` / `N=2`) | 10M low-pointer updates | 6.756 ns / 5.172 ns | 148.02M / 193.36M ops/s |
-| Batch `Vector512` Inertia | 10,000 velocities | 0.293 us/batch | 34,170.74 M items/s |
-| `TouchDispatcher.Dispatch` | 1M pan move events | 34.272 ns/event | 29.18 M events/s |
-| `HeadlessCompositor` Frame | Layout + Skia (`393x852`) | 0.137 ms/frame | 7,295.5 FPS |
-| `EdgeInferenceHost.Infer` | `128 -> 32` floats (`0 B` alloc) | 2.429 us | ~411.7 K infer/s |
+| Inertia Damping (`N=1` / `N=2`) | 10M low-pointer updates | 4.939 ns / 4.942 ns | 202.49M / 202.36M ops/s |
+| Batch `Vector512` Inertia | 10,000 velocities | 0.292 us/batch | 34,230.16 M items/s |
+| Batch `Vector512` Springs | 10,000 damped springs | 1.499 us/batch | 6,671.1 M springs/s |
+| `TouchDispatcher.Dispatch` | 1M pan move events | 33.360 ns/event | 29.98 M events/s |
+| `HeadlessCompositor` Frame | Layout + Skia (`393x852`) | 0.106 ms/frame | 9,468.1 FPS |
+| `VirtualList` 100k Scroll | Recycled viewport (`393x852`) | 0.074 ms/frame | 13,484.9 FPS (`0 B/frame`) |
+| `GlacierOnnxEdgeRunner.Infer` | `128 -> 32` `Gemm+Relu` | 1.797 us | 556.5 K infer/s (`0 B/infer`) |
+| `VulkanMobileSwapchain` | Offscreen `GRContext.CreateVulkan` (`393x852`) | 0.036 ms/frame | 27,669.4 FPS |
 
 ## Go Deeper
 
+- [v2.0.0 Upgrade Plan](docs/V2_UPGRADE_PLAN.md) — P0/P1/P2 engineering blueprint, cross-repo contracts, and verification matrix
 - [Tutorial 01: Getting Started](docs/tutorials/01_getting_started.md) — run the sample monitor, dispatch touch events, and publish an edge binary
 - [User Manual](docs/manual.md) — `MobileApplication`, layouts, controls, touch recognizers, swapchains, and `EdgeInferenceHost`
 - [Architecture](docs/architecture.md) — SPSC `TouchRingBuffer` layout, `SkiaScratchCache`, and HAL design
-- [Benchmarks](docs/benchmarks.md) and [Changelog](CHANGELOG.md) — full hardware tables and release history (`v1.1.1`–`v1.2.0`)
+- [Benchmarks](docs/benchmarks.md) and [Changelog](CHANGELOG.md) — full hardware tables and release history (`v1.1.1`–`v2.0.0`)
 - [Sample App](samples/Glacier.Mobile.Sample/Program.cs) — runnable headless dashboard writing PNG snapshots
 
 ## Part of the Glacier Ecosystem
 
-`Glacier.Mobile` brings Glacier data and edge inference pipelines to handheld and embedded targets in the [Glacier Ecosystem](https://github.com/ian-cowley/Glacier.Ecosystem):
+`Glacier.Mobile` brings Glacier data, plotting, and edge inference pipelines to handheld and embedded targets in the [Glacier Ecosystem](https://github.com/ian-cowley/Glacier.Ecosystem):
 
-- [Glacier.Polaris](https://github.com/ian-cowley/Glacier.Polaris) — zero-copy columnar `DataFrame` bound by `TelemetryView`
+- [Glacier.Onnx](https://github.com/ian-cowley/Glacier.Onnx) — Native AOT ONNX/TFLite runtime powering `GlacierOnnxEdgeRunner`
+- [Glacier.Polaris](https://github.com/ian-cowley/Glacier.Polaris) — zero-copy columnar `DataFrame` bound by `TelemetryView` and `PolarisTableVirtualAdapter`
 - [Glacier.Plot](https://github.com/ian-cowley/Glacier.Plot) — vector/raster charts rendered inside `PlotView`
 - [Glacier.Graphics](https://github.com/ian-cowley/Glacier.Graphics) — backing `LinearFramebuffer` and `CpuGraphicsCanvas` for plots
 - [Glacier.Desktop](https://github.com/ian-cowley/Glacier.Desktop) — companion retained-mode UI and windowing engine for desktop targets

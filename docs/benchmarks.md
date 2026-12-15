@@ -1,13 +1,13 @@
-# Glacier.Mobile Empirical Benchmarks
+# Glacier.Mobile Empirical Benchmarks (`v2.0.0`)
 
-All standalone measurements on this page were executed in `Release` mode (`-c Release`) using `benchmarks/Glacier.Mobile.Benchmarks`.
+All standalone measurements on this page were executed in `Release` mode (`-c Release -p:NuGetAudit=false`) using `benchmarks/Glacier.Mobile.Benchmarks`.
 
 ---
 
 ## Reference Workstation
 
 - **CPU:** AMD Ryzen AI 9 HX 370 (12C/24T Zen 5, AVX-512)
-- **Discrete GPU:** NVIDIA GeForce RTX 4060 Laptop GPU (8 GB VRAM, `sm_89`)
+- **Discrete GPU:** NVIDIA GeForce RTX 4060 Laptop GPU (8 GB VRAM, `sm_89`, Vulkan 1.3 ICD)
 - **Integrated GPU:** AMD Radeon 890M Graphics (RDNA 3.5)
 - **RAM:** 31 GB
 - **OS:** Windows 11 (`10.0.26300.0`)
@@ -20,45 +20,36 @@ All standalone measurements on this page were executed in `Release` mode (`-c Re
 Run the standalone Release benchmark harness:
 
 ```bash
-dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release -- --standalone
+dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release -p:NuGetAudit=false -- --standalone
 ```
 
-Or run the BenchmarkDotNet suite (`MobileBenchmarks` with `[MemoryDiagnoser]` and `[DisassemblyDiagnoser]`):
+Or run the BenchmarkDotNet suite (`MobileBenchmarks` / `EdgeBenchmarks` with `[MemoryDiagnoser]`):
 
 ```bash
-dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release
+dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release -p:NuGetAudit=false
 ```
 
 ---
 
-## Measured Results
+## Measured Results (`--standalone`, Release x64)
 
 | Workload | Scope | Total Elapsed | Mean Latency | Throughput / Frame Rate |
-| :--- | :--- | ---: | ---: | ---: |
-| Inertia Damping (`N=1`) | 10,000,000 updates (1D touch) | 67.56 ms | 6.756 ns/op | 148.02 M ops/s |
-| Inertia Damping (`N=2`) | 10,000,000 updates (2D touch X/Y) | 51.72 ms | 5.172 ns/op | 193.36 M ops/s |
-| Inertia Damping (`N=4`) | 10,000,000 updates (dual-touch) | 85.03 ms | 8.503 ns/op | 117.60 M ops/s |
-| Batch `Vector512` Inertia | 10,000 velocities x 50,000 runs | 14.63 ms | 0.293 us/batch | 34,170.74 M items/s |
-| `TouchDispatcher.Dispatch` | 1,000,000 `TouchPhase.Moved` events | 34.27 ms | 34.272 ns/event | 29.18 M events/s |
-| `HeadlessCompositor` Frame | Measure, Arrange & Skia Render (`393x852`, `200` frames) | 27.41 ms | 0.137 ms/frame | 7,295.5 FPS |
+| :--- | :--- | ---: | ---: | :--- |
+| Inertia Damping (`N=1`) | 10,000,000 updates (1D touch) | 49.39 ms | 4.939 ns/op | 202.49 M ops/s |
+| Inertia Damping (`N=2`) | 10,000,000 updates (2D touch X/Y) | 49.42 ms | 4.942 ns/op | 202.36 M ops/s |
+| Inertia Damping (`N=4`) | 10,000,000 updates (dual-touch) | 74.82 ms | 7.482 ns/op | 133.66 M ops/s |
+| Batch `Vector512` Inertia | 10,000 velocities x 50,000 runs | 14.61 ms | 0.292 us/batch | 34,230.16 M items/s |
+| Batch `Vector512` Springs | 10,000 springs x 20,000 runs | 29.98 ms | 1.499 us/batch | 6,671.1 M springs/s |
+| `TouchDispatcher.Dispatch` | 1,000,000 `TouchPhase.Moved` events | 33.36 ms | 33.360 ns/event | 29.98 M events/s |
+| `HeadlessCompositor` Frame | Measure, Arrange & Skia Render (`393x852`, `200` frames) | 21.12 ms | 0.106 ms/frame | 9,468.1 FPS |
+| `VirtualList` 100k Rows Scroll | Recycled viewport + HarfBuzz (`393x852`, `200` frames) | 14.83 ms | 0.074 ms/frame | 13,484.9 FPS (`0 B/frame`) |
+| `GlacierOnnxEdgeRunner` Infer | `128 -> 32` `Gemm+Relu` (`50,000` runs) | — | 1.797 us/infer | 556.5 K infer/s (`0 B/infer`) |
+| `VulkanMobileSwapchain` (`GRContext.CreateVulkan`) | Offscreen GPU render (`393x852`, `200` frames) | — | 0.036 ms/frame | 27,669.4 FPS |
 
 ---
 
-## Edge Inference & Metal Swapchain (`BenchmarkDotNet v0.15.8 ShortRun`)
+## Hardware-Gated Targets (Apple Metal & Android NDK)
 
 > [!NOTE]
-> `MetalMobileSwapchain` hardware presentation is **experimental — not yet run on Apple hardware**. The Metal row below runs in headless fallback (`mock runtime — measures managed dispatch overhead only, not GPU performance`).
-
-Reproduce with `dotnet run --project benchmarks/Glacier.Mobile.Benchmarks/Glacier.Mobile.Benchmarks.csproj -c Release -- --job short --filter *EdgeBenchmarks*`:
-
-| Method | Scope | Mean | StdDev | Allocated |
-| :--- | :--- | ---: | ---: | ---: |
-| `EdgeInferenceHost.Infer` | `128 -> 32` single inference | `2.429 us` | `0.044 us` | `0 B` |
-| `EdgeInferenceHost.InferBatch` | `16 x 128 -> 32` batched inference | `38.399 us` | `0.353 us` | `0 B` |
-| `MetalMobileSwapchain` + `SkiaCompositor` | `mock runtime — measures managed dispatch overhead only, not GPU performance` (`393x852`) | `39.560 us` | `0.265 us` | `512 B` |
-
-### Validate on a Mac
-
-1. Run `dotnet test Glacier.Mobile.slnx -c Release` on `osx-arm64`.
-2. Compile any custom MSL shaders with `xcrun -sdk macosx metal` before binding a `CAMetalLayer`.
-3. Replace the mock Metal swapchain measurement above with live Apple Silicon (M6) numbers.
+> On Windows/Linux CI, `VulkanMobileSwapchain` (`VK_KHR_swapchain` + `SkiaSharp 2.88.9` `GRContext.CreateVulkan`), `GlacierOnnxEdgeRunner` (`CpuSimd`), `VirtualList`, `HarfBuzzSharp` `TextShaper`, and `win-x64` Native AOT publish (`3,263,488 B`, `0` warnings) are hardware-verified.
+> `MetalMobileSwapchain` (`CAMetalLayer` / `CADisplayLink` 120Hz) throws `PlatformNotSupportedException` on non-Apple hosts unless `AllowHeadlessFallback = true` is explicitly configured for headless CPU testing. Physical Apple Silicon (`ios-arm64` / `osx-arm64`) and Android (`android-arm64` `AChoreographer` / `GameTextInput` / `AccessibilityNodeProvider`) execution remains hardware-gated.

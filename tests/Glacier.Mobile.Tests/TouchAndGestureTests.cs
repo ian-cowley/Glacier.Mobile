@@ -85,18 +85,22 @@ public class TouchAndGestureTests
     {
         var pan = new PanGestureRecognizer();
         Assert.Equal(GestureState.Possible, pan.State);
+        Assert.Equal(PanGestureRecognizer.DefaultTouchSlopDp, pan.TouchSlop);
 
-        // 1. Began
+        // 1. Began remains Possible until 8dp touch slop is exceeded
         pan.ProcessTouch(new TouchEvent(0, 100f, 100f, TouchPhase.Began));
-        Assert.Equal(GestureState.Began, pan.State);
-        Assert.Equal(0f, pan.TranslationX);
-        Assert.Equal(0f, pan.TranslationY);
+        Assert.Equal(GestureState.Possible, pan.State);
+        pan.ProcessTouch(new TouchEvent(0, 103f, 102f, TouchPhase.Moved));
+        Assert.Equal(GestureState.Possible, pan.State);
 
-        // 2. Moved
+        // 2. Crossing 8dp slop triggers Began, subsequent moves emit Changed
         pan.ProcessTouch(new TouchEvent(0, 150f, 80f, TouchPhase.Moved));
-        Assert.Equal(GestureState.Changed, pan.State);
+        Assert.Equal(GestureState.Began, pan.State);
         Assert.Equal(50f, pan.TranslationX);
         Assert.Equal(-20f, pan.TranslationY);
+
+        pan.ProcessTouch(new TouchEvent(0, 155f, 78f, TouchPhase.Moved));
+        Assert.Equal(GestureState.Changed, pan.State);
 
         // 3. Ended
         pan.ProcessTouch(new TouchEvent(0, 160f, 75f, TouchPhase.Ended));
@@ -166,11 +170,11 @@ public class TouchAndGestureTests
     }
 
     [Fact]
-    public void TouchSnapshot_And_TouchEvent_Natural24ByteAlignment()
+    public void TouchSnapshot_And_TouchEvent_Natural32ByteAlignment()
     {
-        Assert.Equal(24, System.Runtime.CompilerServices.Unsafe.SizeOf<TouchSnapshot>());
-        Assert.Equal(24, System.Runtime.InteropServices.Marshal.SizeOf<TouchSnapshot>());
-        Assert.Equal(24, System.Runtime.CompilerServices.Unsafe.SizeOf<TouchEvent>());
+        Assert.Equal(32, System.Runtime.CompilerServices.Unsafe.SizeOf<TouchSnapshot>());
+        Assert.Equal(32, System.Runtime.InteropServices.Marshal.SizeOf<TouchSnapshot>());
+        Assert.Equal(32, System.Runtime.CompilerServices.Unsafe.SizeOf<TouchEvent>());
     }
 
     [Fact]
