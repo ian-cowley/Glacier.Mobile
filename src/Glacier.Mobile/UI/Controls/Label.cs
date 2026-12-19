@@ -34,7 +34,8 @@ public class Label : MobileView
             var tf = SKTypeface.FromFamilyName(family, weight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
             if (tf != null)
             {
-                if (tf.GlyphCount > 0) return tf;
+                if (string.Equals(tf.FamilyName, family, StringComparison.OrdinalIgnoreCase) && tf.ContainsGlyphs("Aa0"))
+                    return tf;
                 tf.Dispose();
             }
         }
@@ -65,7 +66,7 @@ public class Label : MobileView
                 var fileTf = SKTypeface.FromFile(path);
                 if (fileTf != null)
                 {
-                    if (fileTf.GlyphCount > 0) return fileTf;
+                    if (fileTf.ContainsGlyphs("Aa0")) return fileTf;
                     fileTf.Dispose();
                 }
             }
