@@ -50,22 +50,30 @@ public sealed class ImageView : MobileView, IDisposable
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f || _disposed) return;
-        base.Render(canvas);
-        if (_image == null || ActualWidth <= 0f || ActualHeight <= 0f) return;
+        bool pushed = BeginLayer(canvas);
+        try
+        {
+            RenderBackground(canvas);
+            if (_image == null || ActualWidth <= 0f || ActualHeight <= 0f) return;
 
-        var dst = ComputeDestRect(_image.Width, _image.Height, new SKRect(X, Y, X + ActualWidth, Y + ActualHeight), ScaleMode);
+            var dst = ComputeDestRect(_image.Width, _image.Height, new SKRect(X, Y, X + ActualWidth, Y + ActualHeight), ScaleMode);
 
-        canvas.Save();
-        if (CornerRadius > 0f)
-            canvas.ClipRoundRect(SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius));
-        else if (ScaleMode == ImageScaleMode.AspectFill)
-            canvas.ClipRect(new SKRect(X, Y, X + ActualWidth, Y + ActualHeight));
+            canvas.Save();
+            if (CornerRadius > 0f)
+                canvas.ClipRoundRect(SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius));
+            else if (ScaleMode == ImageScaleMode.AspectFill)
+                canvas.ClipRect(new SKRect(X, Y, X + ActualWidth, Y + ActualHeight));
 
-        var paint = SkiaScratchCache.AcquireFillPaint(new SKColor(255, 255, 255, (byte)(255 * Opacity)), isAntialias: true);
-        paint.FilterQuality = SKFilterQuality.Medium;
-        canvas.DrawImage(_image, dst, paint);
-        paint.FilterQuality = SKFilterQuality.None;
-        canvas.Restore();
+            var paint = SkiaScratchCache.AcquireFillPaint(SKColors.White, isAntialias: true);
+            paint.FilterQuality = SKFilterQuality.Medium;
+            canvas.DrawImage(_image, dst, paint);
+            paint.FilterQuality = SKFilterQuality.None;
+            canvas.Restore();
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     private static SKRect ComputeDestRect(int imgW, int imgH, SKRect bounds, ImageScaleMode mode)

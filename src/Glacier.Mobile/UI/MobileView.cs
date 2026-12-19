@@ -201,7 +201,16 @@ public abstract class MobileView
 
     protected void PushCanvasState(SKCanvas canvas)
     {
-        canvas.Save();
+        if (_opacity < 0.999f)
+        {
+            var layerPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(255, 255, 255, (byte)Math.Clamp(_opacity * 255f, 0f, 255f)), isAntialias: false);
+            canvas.SaveLayer(layerPaint);
+        }
+        else
+        {
+            canvas.Save();
+        }
+
         if (_translationX != 0f || _translationY != 0f)
             canvas.Translate(_translationX, _translationY);
 
@@ -219,31 +228,40 @@ public abstract class MobileView
             canvas.ClipRect(new SKRect(_x, _y, _x + ActualWidth, _y + ActualHeight));
     }
 
+    protected bool BeginLayer(SKCanvas canvas)
+    {
+        if (!RequiresCanvasLayer) return false;
+        PushCanvasState(canvas);
+        return true;
+    }
+
+    protected void RenderBackground(SKCanvas canvas)
+    {
+        if (BackgroundColor.A > 0)
+        {
+            var paint = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: false);
+            canvas.DrawRect(_x, _y, ActualWidth, ActualHeight, paint);
+        }
+    }
+
     public virtual void Render(SKCanvas canvas)
     {
         if (!IsVisible || _opacity <= 0.001f) return;
 
-        bool pushed = false;
-        if (RequiresCanvasLayer)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            PushCanvasState(canvas);
-            pushed = true;
+            RenderBackground(canvas);
+            RenderContent(canvas);
         }
-
-        if (BackgroundColor.A > 0)
+        finally
         {
-            var col = _opacity < 0.999f
-                ? new SKColor(BackgroundColor.R, BackgroundColor.G, BackgroundColor.B, (byte)(BackgroundColor.A * _opacity))
-                : BackgroundColor.ToSKColor();
-            var paint = SkiaScratchCache.AcquireFillPaint(col, isAntialias: false);
-            canvas.DrawRect(_x, _y, ActualWidth, ActualHeight, paint);
-        }
-
-        if (pushed)
-        {
-            canvas.Restore();
+            if (pushed)
+                canvas.Restore();
         }
     }
+
+    protected virtual void RenderContent(SKCanvas canvas) { }
 
     public virtual MobileView? HitTest(float px, float py)
     {

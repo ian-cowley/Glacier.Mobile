@@ -193,43 +193,49 @@ public class Label : MobileView
 
     public override void Render(SKCanvas canvas)
     {
-        if (!IsVisible || Opacity <= 0.001f || string.IsNullOrEmpty(_text)) return;
-        base.Render(canvas);
-
-        var typeface = _isBold ? BoldTypeface : RegularTypeface;
-        var col = Opacity < 0.999f
-            ? new SKColor(_textColor.R, _textColor.G, _textColor.B, (byte)(_textColor.A * Opacity))
-            : _textColor.ToSKColor();
-        var paint = SkiaScratchCache.AcquireTextPaint(typeface, _fontSize, col, isAntialias: true);
-
-        if (UseHarfBuzzShaping)
+        if (!IsVisible || Opacity <= 0.001f) return;
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            if (_wordWrap || _maxLines != 1 || _text.Contains('\n'))
+            RenderBackground(canvas);
+            if (string.IsNullOrEmpty(_text)) return;
+
+            var typeface = _isBold ? BoldTypeface : RegularTypeface;
+            var paint = SkiaScratchCache.AcquireTextPaint(typeface, _fontSize, _textColor.ToSKColor(), isAntialias: true);
+
+            if (UseHarfBuzzShaping)
             {
-                float innerW = MathF.Max(0f, ActualWidth - Padding.Horizontal);
-                TextShaper.WrapParagraph(_text, typeface, _fontSize, _wordWrap ? innerW : float.PositiveInfinity, _maxLines, _wrappedLines);
-                float curY = Y + Padding.Top;
-                for (int i = 0; i < _wrappedLines.Count; i++)
+                if (_wordWrap || _maxLines != 1 || _text.Contains('\n'))
                 {
-                    DrawShapedLine(canvas, paint, _wrappedLines[i], curY);
-                    curY += _wrappedLines[i].Height;
+                    float innerW = MathF.Max(0f, ActualWidth - Padding.Horizontal);
+                    TextShaper.WrapParagraph(_text, typeface, _fontSize, _wordWrap ? innerW : float.PositiveInfinity, _maxLines, _wrappedLines);
+                    float curY = Y + Padding.Top;
+                    for (int i = 0; i < _wrappedLines.Count; i++)
+                    {
+                        DrawShapedLine(canvas, paint, _wrappedLines[i], curY);
+                        curY += _wrappedLines[i].Height;
+                    }
+                    return;
                 }
+
+                var line = TextShaper.ShapeSingleLine(_text, typeface, _fontSize);
+                DrawShapedLine(canvas, paint, line, Y + Padding.Top);
                 return;
             }
 
-            var line = TextShaper.ShapeSingleLine(_text, typeface, _fontSize);
-            DrawShapedLine(canvas, paint, line, Y + Padding.Top);
-            return;
+            float textX = X + Padding.Left;
+            if (_alignment == TextAlignment.Center)
+                textX = X + (ActualWidth - paint.MeasureText(_text)) * 0.5f;
+            else if (_alignment == TextAlignment.End)
+                textX = X + ActualWidth - Padding.Right - paint.MeasureText(_text);
+
+            float textY = Y + Padding.Top - paint.FontMetrics.Ascent;
+            canvas.DrawText(_text, textX, textY, paint);
         }
-
-        float textX = X + Padding.Left;
-        if (_alignment == TextAlignment.Center)
-            textX = X + (ActualWidth - paint.MeasureText(_text)) * 0.5f;
-        else if (_alignment == TextAlignment.End)
-            textX = X + ActualWidth - Padding.Right - paint.MeasureText(_text);
-
-        float textY = Y + Padding.Top - paint.FontMetrics.Ascent;
-        canvas.DrawText(_text, textX, textY, paint);
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     private void DrawShapedLine(SKCanvas canvas, SKPaint paint, ShapedLine line, float topY)

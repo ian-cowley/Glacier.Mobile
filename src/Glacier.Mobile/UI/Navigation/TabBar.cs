@@ -73,30 +73,38 @@ public sealed class TabBar : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-        if (_items.Count == 0) return;
-
-        float tabW = ActualWidth / _items.Count;
-        for (int i = 0; i < _items.Count; i++)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            bool active = i == _selectedIndex;
-            var color = active ? ActiveColor : InactiveColor;
-            float left = X + i * tabW;
+            RenderBackground(canvas);
+            if (_items.Count == 0) return;
 
-            var paint = SkiaScratchCache.AcquireTextPaint(
-                active ? Label.SemiBoldTypeface : Label.RegularTypeface,
-                12f,
-                color.ToSKColor(),
-                isAntialias: true);
-            string title = _items[i].Title;
-            float tw = paint.MeasureText(title);
-            canvas.DrawText(title, left + (tabW - tw) * 0.5f, Y + ActualHeight * 0.68f, paint);
-
-            if (active)
+            float tabW = ActualWidth / _items.Count;
+            for (int i = 0; i < _items.Count; i++)
             {
-                var indPaint = SkiaScratchCache.AcquireFillPaint(ActiveColor.ToSKColor(), isAntialias: true);
-                canvas.DrawRect(left + tabW * 0.25f, Y, tabW * 0.5f, 3f, indPaint);
+                bool active = i == _selectedIndex;
+                var color = active ? ActiveColor : InactiveColor;
+                float left = X + i * tabW;
+
+                var paint = SkiaScratchCache.AcquireTextPaint(
+                    active ? Label.SemiBoldTypeface : Label.RegularTypeface,
+                    12f,
+                    color.ToSKColor(),
+                    isAntialias: true);
+                string title = _items[i].Title;
+                float tw = paint.MeasureText(title);
+                canvas.DrawText(title, left + (tabW - tw) * 0.5f, Y + ActualHeight * 0.68f, paint);
+
+                if (active)
+                {
+                    var indPaint = SkiaScratchCache.AcquireFillPaint(ActiveColor.ToSKColor(), isAntialias: true);
+                    canvas.DrawRect(left + tabW * 0.25f, Y, tabW * 0.5f, 3f, indPaint);
+                }
             }
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
         }
     }
 

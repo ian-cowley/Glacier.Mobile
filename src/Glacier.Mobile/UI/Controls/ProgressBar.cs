@@ -38,21 +38,29 @@ public sealed class ProgressBar : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-
-        float h = MathF.Max(2f, ActualHeight);
-        float radius = h * 0.5f;
-
-        var trackPaint = SkiaScratchCache.AcquireFillPaint(TrackColor.ToSKColor(), isAntialias: true);
-        var trackRr = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + h, radius);
-        canvas.DrawRoundRect(trackRr, trackPaint);
-
-        float fillW = ActualWidth * _progress;
-        if (fillW > 0.5f)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            var fillPaint = SkiaScratchCache.AcquireFillPaint(FillColor.ToSKColor(), isAntialias: true);
-            var fillRr = SkiaScratchCache.AcquireRoundRect(X, Y, X + fillW, Y + h, radius);
-            canvas.DrawRoundRect(fillRr, fillPaint);
+            RenderBackground(canvas);
+
+            float h = MathF.Max(2f, ActualHeight);
+            float radius = h * 0.5f;
+
+            var trackPaint = SkiaScratchCache.AcquireFillPaint(TrackColor.ToSKColor(), isAntialias: true);
+            var trackRr = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + h, radius);
+            canvas.DrawRoundRect(trackRr, trackPaint);
+
+            float fillW = ActualWidth * _progress;
+            if (fillW > 0.5f)
+            {
+                var fillPaint = SkiaScratchCache.AcquireFillPaint(FillColor.ToSKColor(), isAntialias: true);
+                var fillRr = SkiaScratchCache.AcquireRoundRect(X, Y, X + fillW, Y + h, radius);
+                canvas.DrawRoundRect(fillRr, fillPaint);
+            }
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
         }
     }
 

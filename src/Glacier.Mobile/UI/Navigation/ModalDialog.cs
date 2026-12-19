@@ -91,9 +91,17 @@ public sealed class ModalDialog : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        var scrim = SkiaScratchCache.AcquireFillPaint(new SKColor(0, 0, 0, 150), isAntialias: false);
-        canvas.DrawRect(X, Y, ActualWidth, ActualHeight, scrim);
-        _panel.Render(canvas);
+        bool pushed = BeginLayer(canvas);
+        try
+        {
+            var scrim = SkiaScratchCache.AcquireFillPaint(new SKColor(0, 0, 0, 150), isAntialias: false);
+            canvas.DrawRect(X, Y, ActualWidth, ActualHeight, scrim);
+            _panel.Render(canvas);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

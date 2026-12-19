@@ -60,8 +60,16 @@ public class MobilePage : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-        Content?.Render(canvas);
+        bool pushed = BeginLayer(canvas);
+        try
+        {
+            RenderBackground(canvas);
+            Content?.Render(canvas);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

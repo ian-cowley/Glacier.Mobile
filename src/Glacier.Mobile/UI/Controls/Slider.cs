@@ -84,30 +84,38 @@ public sealed class Slider : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-
-        float thumbR = 10f;
-        float trackLeft = X + thumbR;
-        float trackRight = MathF.Max(trackLeft + 1f, X + ActualWidth - thumbR);
-        float trackW = trackRight - trackLeft;
-        float cy = Y + ActualHeight * 0.5f;
-        float trackH = 4f;
-        float ratio = (_value - _minimum) / (_maximum - _minimum);
-        float thumbX = trackLeft + ratio * trackW;
-
-        var bgPaint = SkiaScratchCache.AcquireFillPaint(TrackColor.ToSKColor(), isAntialias: true);
-        var bgRect = SkiaScratchCache.AcquireRoundRect(trackLeft, cy - trackH * 0.5f, trackRight, cy + trackH * 0.5f, 2f);
-        canvas.DrawRoundRect(bgRect, bgPaint);
-
-        if (thumbX > trackLeft)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            var fillPaint = SkiaScratchCache.AcquireFillPaint(FillColor.ToSKColor(), isAntialias: true);
-            var fillRect = SkiaScratchCache.AcquireRoundRect(trackLeft, cy - trackH * 0.5f, thumbX, cy + trackH * 0.5f, 2f);
-            canvas.DrawRoundRect(fillRect, fillPaint);
-        }
+            RenderBackground(canvas);
 
-        var thumbPaint = SkiaScratchCache.AcquireFillPaint(ThumbColor.ToSKColor(), isAntialias: true);
-        canvas.DrawCircle(thumbX, cy, thumbR, thumbPaint);
+            float thumbR = 10f;
+            float trackLeft = X + thumbR;
+            float trackRight = MathF.Max(trackLeft + 1f, X + ActualWidth - thumbR);
+            float trackW = trackRight - trackLeft;
+            float cy = Y + ActualHeight * 0.5f;
+            float trackH = 4f;
+            float ratio = (_value - _minimum) / (_maximum - _minimum);
+            float thumbX = trackLeft + ratio * trackW;
+
+            var bgPaint = SkiaScratchCache.AcquireFillPaint(TrackColor.ToSKColor(), isAntialias: true);
+            var bgRect = SkiaScratchCache.AcquireRoundRect(trackLeft, cy - trackH * 0.5f, trackRight, cy + trackH * 0.5f, 2f);
+            canvas.DrawRoundRect(bgRect, bgPaint);
+
+            if (thumbX > trackLeft)
+            {
+                var fillPaint = SkiaScratchCache.AcquireFillPaint(FillColor.ToSKColor(), isAntialias: true);
+                var fillRect = SkiaScratchCache.AcquireRoundRect(trackLeft, cy - trackH * 0.5f, thumbX, cy + trackH * 0.5f, 2f);
+                canvas.DrawRoundRect(fillRect, fillPaint);
+            }
+
+            var thumbPaint = SkiaScratchCache.AcquireFillPaint(ThumbColor.ToSKColor(), isAntialias: true);
+            canvas.DrawCircle(thumbX, cy, thumbR, thumbPaint);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override void CollectSemantics(SemanticsTreeBuilder builder, int parentId, float offsetX = 0f, float offsetY = 0f)

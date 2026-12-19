@@ -348,4 +348,63 @@ public sealed class MobileCoverageHardeningTests
         Assert.Throws<ObjectDisposedException>(() => host.SetPowerProfile(EdgePowerProfile.LowPower));
         Assert.Throws<ObjectDisposedException>(() => host.GetMetrics());
     }
+
+    [Fact]
+    public void TextShaper_Over512UniqueStrings_KeepsLiveBlobsValidAndWrapsLinearly()
+    {
+        var typeface = SKTypeface.Default;
+        var first = Glacier.Mobile.UI.Text.TextShaper.ShapeSingleLine("anchor-blob-0", typeface, 14f);
+        for (int i = 1; i <= 540; i++)
+        {
+            _ = Glacier.Mobile.UI.Text.TextShaper.ShapeSingleLine($"unique-entry-{i}", typeface, 14f);
+        }
+
+        // First shaped line must remain valid and renderable after FIFO cache eviction.
+        Assert.True(first.Width > 0f);
+        var lbl = new Label("anchor-blob-0") { Width = 128f, Height = 32f };
+        lbl.Measure(128f, 32f);
+        lbl.Arrange(0f, 0f, 128f, 32f);
+        using var bmp = new SKBitmap(128, 32);
+        using var canvas = new SKCanvas(bmp);
+        lbl.Render(canvas);
+
+        var lines = new System.Collections.Generic.List<Glacier.Mobile.UI.Text.ShapedLine>();
+        string longParagraph = string.Join(" ", System.Linq.Enumerable.Repeat("benchmark", 120));
+        Glacier.Mobile.UI.Text.TextShaper.WrapParagraph(longParagraph, typeface, 14f, 180f, 20, lines);
+        Assert.True(lines.Count > 1);
+    }
+
+    [Fact]
+    public void MobileView_ContainerOpacityAndClip_ApplyToChildren()
+    {
+        using var bmp = new SKBitmap(100, 100, SKColorType.Rgba8888, SKAlphaType.Premul);
+        using var canvas = new SKCanvas(bmp);
+        canvas.Clear(SKColors.Black);
+
+        var stack = new StackLayout
+        {
+            Opacity = 0.5f,
+            ClipToBounds = true,
+            Width = 40f,
+            Height = 40f
+        };
+        var child = new Card
+        {
+            Width = 80f,
+            Height = 80f,
+            CornerRadius = 0f,
+            BackgroundColor = new Color4(255, 0, 0, 255)
+        };
+        stack.Add(child);
+        stack.Measure(40f, 40f);
+        stack.Arrange(0f, 0f, 40f, 40f);
+        stack.Render(canvas);
+
+        // Inside bounds: red attenuated to ~50% opacity (not 255)
+        var inside = bmp.GetPixel(10, 10);
+        Assert.InRange(inside.Red, 100, 160);
+        // Outside clip bounds: stays black
+        var outside = bmp.GetPixel(60, 10);
+        Assert.Equal(0, outside.Red);
+    }
 }

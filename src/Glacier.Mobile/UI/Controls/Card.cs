@@ -73,19 +73,27 @@ public sealed class Card : MobileView
     {
         if (!IsVisible || Opacity <= 0.001f) return;
 
-        var rr = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius);
-        if (BackgroundColor.A > 0)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            var fill = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: true);
-            canvas.DrawRoundRect(rr, fill);
-        }
-        if (BorderWidth > 0f && BorderColor.A > 0)
-        {
-            var stroke = SkiaScratchCache.AcquireStrokePaint(BorderColor.ToSKColor(), BorderWidth, isAntialias: true);
-            canvas.DrawRoundRect(rr, stroke);
-        }
+            var rr = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius);
+            if (BackgroundColor.A > 0)
+            {
+                var fill = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: true);
+                canvas.DrawRoundRect(rr, fill);
+            }
+            if (BorderWidth > 0f && BorderColor.A > 0)
+            {
+                var stroke = SkiaScratchCache.AcquireStrokePaint(BorderColor.ToSKColor(), BorderWidth, isAntialias: true);
+                canvas.DrawRoundRect(rr, stroke);
+            }
 
-        _content?.Render(canvas);
+            _content?.Render(canvas);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

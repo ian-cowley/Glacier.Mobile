@@ -81,28 +81,36 @@ public sealed class Button : MobileView
     {
         if (!IsVisible || Opacity <= 0.001f) return;
 
-        var bg = BackgroundColor;
-        if (!IsEnabled)
-            bg = new Color4(bg.R, bg.G, bg.B, (byte)(bg.A * 0.45f));
-        else if (_isPressed)
-            bg = new Color4((byte)Math.Max(0, bg.R - 24), (byte)Math.Max(0, bg.G - 24), (byte)Math.Max(0, bg.B - 24), bg.A);
-
-        var bgPaint = SkiaScratchCache.AcquireFillPaint(bg.ToSKColor(), isAntialias: true);
-        var rect = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius);
-        canvas.DrawRoundRect(rect, bgPaint);
-
-        if (!string.IsNullOrEmpty(_text))
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            var textPaint = SkiaScratchCache.AcquireTextPaint(Label.SemiBoldTypeface, _fontSize, TextColor.ToSKColor(), isAntialias: true);
-            var shaped = TextShaper.ShapeSingleLine(_text, Label.SemiBoldTypeface, _fontSize);
+            var bg = BackgroundColor;
+            if (!IsEnabled)
+                bg = new Color4(bg.R, bg.G, bg.B, (byte)(bg.A * 0.45f));
+            else if (_isPressed)
+                bg = new Color4((byte)Math.Max(0, bg.R - 24), (byte)Math.Max(0, bg.G - 24), (byte)Math.Max(0, bg.B - 24), bg.A);
 
-            float textX = X + (ActualWidth - shaped.Width) * 0.5f;
-            float baselineY = Y + (ActualHeight - shaped.Height) * 0.5f + shaped.Baseline;
+            var bgPaint = SkiaScratchCache.AcquireFillPaint(bg.ToSKColor(), isAntialias: true);
+            var rect = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius);
+            canvas.DrawRoundRect(rect, bgPaint);
 
-            if (shaped.TextBlob != null)
-                canvas.DrawText(shaped.TextBlob, textX, baselineY, textPaint);
-            else
-                canvas.DrawText(_text, textX, baselineY, textPaint);
+            if (!string.IsNullOrEmpty(_text))
+            {
+                var textPaint = SkiaScratchCache.AcquireTextPaint(Label.SemiBoldTypeface, _fontSize, TextColor.ToSKColor(), isAntialias: true);
+                var shaped = TextShaper.ShapeSingleLine(_text, Label.SemiBoldTypeface, _fontSize);
+
+                float textX = X + (ActualWidth - shaped.Width) * 0.5f;
+                float baselineY = Y + (ActualHeight - shaped.Height) * 0.5f + shaped.Baseline;
+
+                if (shaped.TextBlob != null)
+                    canvas.DrawText(shaped.TextBlob, textX, baselineY, textPaint);
+                else
+                    canvas.DrawText(_text, textX, baselineY, textPaint);
+            }
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
         }
     }
 

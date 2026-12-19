@@ -80,8 +80,16 @@ public sealed class SafeAreaView : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-        _content?.Render(canvas);
+        bool pushed = BeginLayer(canvas);
+        try
+        {
+            RenderBackground(canvas);
+            _content?.Render(canvas);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

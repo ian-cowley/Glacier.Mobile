@@ -41,54 +41,62 @@ public sealed class Icon : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-
-        float s = MathF.Min(ActualWidth, ActualHeight);
-        float l = X + (ActualWidth - s) * 0.5f;
-        float t = Y + (ActualHeight - s) * 0.5f;
-        var paint = SkiaScratchCache.AcquireStrokePaint(Color.ToSKColor(), StrokeWidth, isAntialias: true);
-
-        switch (Kind)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            case IconKind.Back:
-                canvas.DrawLine(l + s * 0.65f, t + s * 0.2f, l + s * 0.3f, t + s * 0.5f, paint);
-                canvas.DrawLine(l + s * 0.3f, t + s * 0.5f, l + s * 0.65f, t + s * 0.8f, paint);
-                break;
-            case IconKind.Close:
-                canvas.DrawLine(l + s * 0.22f, t + s * 0.22f, l + s * 0.78f, t + s * 0.78f, paint);
-                canvas.DrawLine(l + s * 0.78f, t + s * 0.22f, l + s * 0.22f, t + s * 0.78f, paint);
-                break;
-            case IconKind.Check:
-                canvas.DrawLine(l + s * 0.2f, t + s * 0.52f, l + s * 0.42f, t + s * 0.74f, paint);
-                canvas.DrawLine(l + s * 0.42f, t + s * 0.74f, l + s * 0.8f, t + s * 0.28f, paint);
-                break;
-            case IconKind.Search:
-                canvas.DrawCircle(l + s * 0.44f, t + s * 0.44f, s * 0.24f, paint);
-                canvas.DrawLine(l + s * 0.61f, t + s * 0.61f, l + s * 0.82f, t + s * 0.82f, paint);
-                break;
-            case IconKind.Pause:
-                canvas.DrawLine(l + s * 0.36f, t + s * 0.24f, l + s * 0.36f, t + s * 0.76f, paint);
-                canvas.DrawLine(l + s * 0.64f, t + s * 0.24f, l + s * 0.64f, t + s * 0.76f, paint);
-                break;
-            case IconKind.Chart:
-                canvas.DrawLine(l + s * 0.22f, t + s * 0.75f, l + s * 0.22f, t + s * 0.45f, paint);
-                canvas.DrawLine(l + s * 0.50f, t + s * 0.75f, l + s * 0.50f, t + s * 0.25f, paint);
-                canvas.DrawLine(l + s * 0.78f, t + s * 0.75f, l + s * 0.78f, t + s * 0.38f, paint);
-                break;
-            case IconKind.Settings:
-                canvas.DrawCircle(l + s * 0.5f, t + s * 0.5f, s * 0.26f, paint);
-                canvas.DrawCircle(l + s * 0.5f, t + s * 0.5f, s * 0.08f, paint);
-                break;
-            case IconKind.Play:
-                canvas.DrawLine(l + s * 0.32f, t + s * 0.22f, l + s * 0.78f, t + s * 0.5f, paint);
-                canvas.DrawLine(l + s * 0.78f, t + s * 0.5f, l + s * 0.32f, t + s * 0.78f, paint);
-                canvas.DrawLine(l + s * 0.32f, t + s * 0.78f, l + s * 0.32f, t + s * 0.22f, paint);
-                break;
-            default: // Home
-                canvas.DrawLine(l + s * 0.2f, t + s * 0.5f, l + s * 0.5f, t + s * 0.22f, paint);
-                canvas.DrawLine(l + s * 0.5f, t + s * 0.22f, l + s * 0.8f, t + s * 0.5f, paint);
-                canvas.DrawRect(l + s * 0.3f, t + s * 0.5f, s * 0.4f, s * 0.28f, paint);
-                break;
+            RenderBackground(canvas);
+
+            float s = MathF.Min(ActualWidth, ActualHeight);
+            float l = X + (ActualWidth - s) * 0.5f;
+            float t = Y + (ActualHeight - s) * 0.5f;
+            var paint = SkiaScratchCache.AcquireStrokePaint(Color.ToSKColor(), StrokeWidth, isAntialias: true);
+
+            switch (Kind)
+            {
+                case IconKind.Back:
+                    canvas.DrawLine(l + s * 0.65f, t + s * 0.2f, l + s * 0.3f, t + s * 0.5f, paint);
+                    canvas.DrawLine(l + s * 0.3f, t + s * 0.5f, l + s * 0.65f, t + s * 0.8f, paint);
+                    break;
+                case IconKind.Close:
+                    canvas.DrawLine(l + s * 0.22f, t + s * 0.22f, l + s * 0.78f, t + s * 0.78f, paint);
+                    canvas.DrawLine(l + s * 0.78f, t + s * 0.22f, l + s * 0.22f, t + s * 0.78f, paint);
+                    break;
+                case IconKind.Check:
+                    canvas.DrawLine(l + s * 0.2f, t + s * 0.52f, l + s * 0.42f, t + s * 0.74f, paint);
+                    canvas.DrawLine(l + s * 0.42f, t + s * 0.74f, l + s * 0.8f, t + s * 0.28f, paint);
+                    break;
+                case IconKind.Search:
+                    canvas.DrawCircle(l + s * 0.44f, t + s * 0.44f, s * 0.24f, paint);
+                    canvas.DrawLine(l + s * 0.61f, t + s * 0.61f, l + s * 0.82f, t + s * 0.82f, paint);
+                    break;
+                case IconKind.Pause:
+                    canvas.DrawLine(l + s * 0.36f, t + s * 0.24f, l + s * 0.36f, t + s * 0.76f, paint);
+                    canvas.DrawLine(l + s * 0.64f, t + s * 0.24f, l + s * 0.64f, t + s * 0.76f, paint);
+                    break;
+                case IconKind.Chart:
+                    canvas.DrawLine(l + s * 0.22f, t + s * 0.75f, l + s * 0.22f, t + s * 0.45f, paint);
+                    canvas.DrawLine(l + s * 0.50f, t + s * 0.75f, l + s * 0.50f, t + s * 0.25f, paint);
+                    canvas.DrawLine(l + s * 0.78f, t + s * 0.75f, l + s * 0.78f, t + s * 0.38f, paint);
+                    break;
+                case IconKind.Settings:
+                    canvas.DrawCircle(l + s * 0.5f, t + s * 0.5f, s * 0.26f, paint);
+                    canvas.DrawCircle(l + s * 0.5f, t + s * 0.5f, s * 0.08f, paint);
+                    break;
+                case IconKind.Play:
+                    canvas.DrawLine(l + s * 0.32f, t + s * 0.22f, l + s * 0.78f, t + s * 0.5f, paint);
+                    canvas.DrawLine(l + s * 0.78f, t + s * 0.5f, l + s * 0.32f, t + s * 0.78f, paint);
+                    canvas.DrawLine(l + s * 0.32f, t + s * 0.78f, l + s * 0.32f, t + s * 0.22f, paint);
+                    break;
+                default: // Home
+                    canvas.DrawLine(l + s * 0.2f, t + s * 0.5f, l + s * 0.5f, t + s * 0.22f, paint);
+                    canvas.DrawLine(l + s * 0.5f, t + s * 0.22f, l + s * 0.8f, t + s * 0.5f, paint);
+                    canvas.DrawRect(l + s * 0.3f, t + s * 0.5f, s * 0.4f, s * 0.28f, paint);
+                    break;
+            }
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
         }
     }
 }

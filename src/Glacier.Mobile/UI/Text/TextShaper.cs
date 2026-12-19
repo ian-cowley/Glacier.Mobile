@@ -48,7 +48,7 @@ public sealed class ShapedLine : IDisposable
 
 /// <summary>
 /// OpenType text shaping engine backed by <c>HarfBuzzSharp</c> with cached <see cref="HarfBuzzSharp.Font"/> handles
-/// per <see cref="SKTypeface"/> and bounded LRU caching of shaped <see cref="SKTextBlob"/> runs.
+/// per <see cref="SKTypeface"/> and bounded FIFO caching of shaped <see cref="SKTextBlob"/> runs.
 /// </summary>
 public static class TextShaper
 {
@@ -96,9 +96,9 @@ public static class TextShaper
             var shaped = ShapeUncached(text, typeface, fontSize);
             if (s_lineCache.Count >= MaxCacheEntries && s_lruOrder.Count > 0)
             {
+                // Remove from cache without disposing: live controls may still draw the returned SKTextBlob.
                 var evict = s_lruOrder.Dequeue();
-                if (s_lineCache.Remove(evict, out var old))
-                    old.Dispose();
+                s_lineCache.Remove(evict);
             }
             s_lineCache[key] = shaped;
             s_lruOrder.Enqueue(key);
@@ -231,7 +231,7 @@ public static class TextShaper
             }
             else
             {
-                WrapSegmentGreedy(segment, typeface, fontSize, maxWidth, lineLimit, linesOut);
+                WrapSegmentGreedy(segment, full, typeface, fontSize, maxWidth, lineLimit, linesOut);
             }
 
             if (newline < 0) break;
@@ -241,23 +241,26 @@ public static class TextShaper
 
     private static void WrapSegmentGreedy(
         string segment,
+        ShapedLine fullLine,
         SKTypeface typeface,
         float fontSize,
         float maxWidth,
         int lineLimit,
         List<ShapedLine> linesOut)
     {
+        float[] offsets = fullLine.CaretOffsets;
         int pos = 0;
         while (pos < segment.Length && linesOut.Count < lineLimit)
         {
             int bestEnd = pos + 1;
             int lastSpace = -1;
+            float baseX = pos < offsets.Length ? offsets[pos] : 0f;
 
             for (int end = pos + 1; end <= segment.Length; end++)
             {
                 if (segment[end - 1] == ' ') lastSpace = end - 1;
-                var sub = ShapeSingleLine(segment[pos..end], typeface, fontSize);
-                if (sub.Width <= maxWidth)
+                float approxWidth = end < offsets.Length ? offsets[end] - baseX : fullLine.Width - baseX;
+                if (approxWidth <= maxWidth)
                 {
                     bestEnd = end;
                 }
@@ -296,10 +299,19 @@ public static class TextShaper
         }
 
         var pinned = GCHandle.Alloc(fontBytes, GCHandleType.Pinned);
-        var blob = new Blob(pinned.AddrOfPinnedObject(), bytesRead, MemoryMode.ReadOnly, () =>
+        Blob blob;
+        try
+        {
+            blob = new Blob(pinned.AddrOfPinnedObject(), bytesRead, MemoryMode.ReadOnly, () =>
+            {
+                if (pinned.IsAllocated) pinned.Free();
+            });
+        }
+        catch
         {
             if (pinned.IsAllocated) pinned.Free();
-        });
+            throw;
+        }
         var face = new Face(blob, (uint)Math.Max(0, ttcIndex));
         int upem = face.UnitsPerEm > 0 ? face.UnitsPerEm : (typeface.UnitsPerEm > 0 ? typeface.UnitsPerEm : 1000);
         var font = new Font(face);
@@ -314,7 +326,7 @@ public static class TextShaper
     {
         lock (s_lock)
         {
-            foreach (var line in s_lineCache.Values) line.Dispose();
+            // Do not force-dispose cached ShapedLine instances that live UI controls may still reference.
             s_lineCache.Clear();
             s_lruOrder.Clear();
         }
