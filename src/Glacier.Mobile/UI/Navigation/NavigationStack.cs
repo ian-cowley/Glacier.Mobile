@@ -116,31 +116,39 @@ public sealed class NavigationStack : MobileView, IEnumerable<MobilePage>
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-
-        if (_exitingPage != null && _transitionSpring.IsActive && ActualWidth > 0f)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            float t = Math.Clamp(_transitionSpring.Value, 0f, 1f);
-            if (_isPopping)
-            {
-                CurrentPage?.Render(canvas);
-                canvas.Save();
-                canvas.Translate(ActualWidth * t, 0f);
-                _exitingPage.Render(canvas);
-                canvas.Restore();
-            }
-            else
-            {
-                _exitingPage.Render(canvas);
-                canvas.Save();
-                canvas.Translate(ActualWidth * (1f - t), 0f);
-                CurrentPage?.Render(canvas);
-                canvas.Restore();
-            }
-            return;
-        }
+            RenderBackground(canvas);
 
-        CurrentPage?.Render(canvas);
+            if (_exitingPage != null && _transitionSpring.IsActive && ActualWidth > 0f)
+            {
+                float t = Math.Clamp(_transitionSpring.Value, 0f, 1f);
+                if (_isPopping)
+                {
+                    CurrentPage?.Render(canvas);
+                    canvas.Save();
+                    canvas.Translate(ActualWidth * t, 0f);
+                    _exitingPage.Render(canvas);
+                    canvas.Restore();
+                }
+                else
+                {
+                    _exitingPage.Render(canvas);
+                    canvas.Save();
+                    canvas.Translate(ActualWidth * (1f - t), 0f);
+                    CurrentPage?.Render(canvas);
+                    canvas.Restore();
+                }
+                return;
+            }
+
+            CurrentPage?.Render(canvas);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

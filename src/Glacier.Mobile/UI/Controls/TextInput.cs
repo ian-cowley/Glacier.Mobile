@@ -285,56 +285,64 @@ public sealed class TextInput : MobileView
     {
         if (!IsVisible || Opacity <= 0.001f) return;
 
-        var rr = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius);
-        var bgPaint = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: true);
-        canvas.DrawRoundRect(rr, bgPaint);
-
-        var borderPaint = SkiaScratchCache.AcquireStrokePaint(
-            (IsFocused ? FocusedBorderColor : BorderColor).ToSKColor(),
-            IsFocused ? 1.75f : 1f,
-            isAntialias: true);
-        canvas.DrawRoundRect(rr, borderPaint);
-
-        string display = GetDisplayString();
-        bool showHint = string.IsNullOrEmpty(display) && !string.IsNullOrEmpty(HintText);
-        string toDraw = showHint ? HintText : display;
-        var textColor = showHint ? HintTextColor : TextColor;
-
-        var shaped = TextShaper.ShapeSingleLine(toDraw, Label.RegularTypeface, FontSize);
-        float textX = X + Padding.Left;
-        float baselineY = Y + (ActualHeight - shaped.Height) * 0.5f + shaped.Baseline;
-
-        canvas.Save();
-        canvas.ClipRect(new SKRect(X + Padding.Left, Y + 2f, X + ActualWidth - Padding.Right, Y + ActualHeight - 2f));
-
-        if (!showHint && SelectionStart != SelectionEnd)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            int s = Math.Clamp(SelectionStart, 0, shaped.CaretOffsets.Length - 1);
-            int e = Math.Clamp(SelectionEnd, 0, shaped.CaretOffsets.Length - 1);
-            float sx = textX + shaped.CaretOffsets[s];
-            float ex = textX + shaped.CaretOffsets[e];
-            var selPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(50, 180, 255, 80), isAntialias: false);
-            canvas.DrawRect(sx, Y + Padding.Top, MathF.Max(1f, ex - sx), MathF.Max(FontSize * 1.2f, ActualHeight - Padding.Vertical), selPaint);
-        }
+            var rr = SkiaScratchCache.AcquireRoundRect(X, Y, X + ActualWidth, Y + ActualHeight, CornerRadius);
+            var bgPaint = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: true);
+            canvas.DrawRoundRect(rr, bgPaint);
 
-        if (!string.IsNullOrEmpty(toDraw))
+            var borderPaint = SkiaScratchCache.AcquireStrokePaint(
+                (IsFocused ? FocusedBorderColor : BorderColor).ToSKColor(),
+                IsFocused ? 1.75f : 1f,
+                isAntialias: true);
+            canvas.DrawRoundRect(rr, borderPaint);
+
+            string display = GetDisplayString();
+            bool showHint = string.IsNullOrEmpty(display) && !string.IsNullOrEmpty(HintText);
+            string toDraw = showHint ? HintText : display;
+            var textColor = showHint ? HintTextColor : TextColor;
+
+            var shaped = TextShaper.ShapeSingleLine(toDraw, Label.RegularTypeface, FontSize);
+            float textX = X + Padding.Left;
+            float baselineY = Y + (ActualHeight - shaped.Height) * 0.5f + shaped.Baseline;
+
+            canvas.Save();
+            canvas.ClipRect(new SKRect(X + Padding.Left, Y + 2f, X + ActualWidth - Padding.Right, Y + ActualHeight - 2f));
+
+            if (!showHint && SelectionStart != SelectionEnd)
+            {
+                int s = Math.Clamp(SelectionStart, 0, shaped.CaretOffsets.Length - 1);
+                int e = Math.Clamp(SelectionEnd, 0, shaped.CaretOffsets.Length - 1);
+                float sx = textX + shaped.CaretOffsets[s];
+                float ex = textX + shaped.CaretOffsets[e];
+                var selPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(50, 180, 255, 80), isAntialias: false);
+                canvas.DrawRect(sx, Y + Padding.Top, MathF.Max(1f, ex - sx), MathF.Max(FontSize * 1.2f, ActualHeight - Padding.Vertical), selPaint);
+            }
+
+            if (!string.IsNullOrEmpty(toDraw))
+            {
+                var textPaint = SkiaScratchCache.AcquireTextPaint(Label.RegularTypeface, FontSize, textColor.ToSKColor(), isAntialias: true);
+                if (shaped.TextBlob != null)
+                    canvas.DrawText(shaped.TextBlob, textX, baselineY, textPaint);
+                else
+                    canvas.DrawText(toDraw, textX, baselineY, textPaint);
+            }
+
+            if (IsFocused && _caretVisible)
+            {
+                int idx = showHint ? 0 : Math.Clamp(CaretIndex + _composingText.Length, 0, shaped.CaretOffsets.Length - 1);
+                float cx = textX + shaped.CaretOffsets[idx];
+                var caretPaint = SkiaScratchCache.AcquireFillPaint(FocusedBorderColor.ToSKColor(), isAntialias: false);
+                canvas.DrawRect(cx, Y + Padding.Top, 2f, MathF.Max(FontSize * 1.15f, ActualHeight - Padding.Vertical), caretPaint);
+            }
+
+            canvas.Restore();
+        }
+        finally
         {
-            var textPaint = SkiaScratchCache.AcquireTextPaint(Label.RegularTypeface, FontSize, textColor.ToSKColor(), isAntialias: true);
-            if (shaped.TextBlob != null)
-                canvas.DrawText(shaped.TextBlob, textX, baselineY, textPaint);
-            else
-                canvas.DrawText(toDraw, textX, baselineY, textPaint);
+            if (pushed) canvas.Restore();
         }
-
-        if (IsFocused && _caretVisible)
-        {
-            int idx = showHint ? 0 : Math.Clamp(CaretIndex + _composingText.Length, 0, shaped.CaretOffsets.Length - 1);
-            float cx = textX + shaped.CaretOffsets[idx];
-            var caretPaint = SkiaScratchCache.AcquireFillPaint(FocusedBorderColor.ToSKColor(), isAntialias: false);
-            canvas.DrawRect(cx, Y + Padding.Top, 2f, MathF.Max(FontSize * 1.15f, ActualHeight - Padding.Vertical), caretPaint);
-        }
-
-        canvas.Restore();
     }
 
     public override void CollectSemantics(SemanticsTreeBuilder builder, int parentId, float offsetX = 0f, float offsetY = 0f)

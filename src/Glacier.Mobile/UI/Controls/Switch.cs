@@ -62,26 +62,34 @@ public sealed class Switch : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
+        bool pushed = BeginLayer(canvas);
+        try
+        {
+            RenderBackground(canvas);
 
-        float t = Math.Clamp(_thumbSpring.Value, 0f, 1f);
-        byte r = (byte)(InactiveTrackColor.R + (ActiveTrackColor.R - InactiveTrackColor.R) * t);
-        byte g = (byte)(InactiveTrackColor.G + (ActiveTrackColor.G - InactiveTrackColor.G) * t);
-        byte b = (byte)(InactiveTrackColor.B + (ActiveTrackColor.B - InactiveTrackColor.B) * t);
+            float t = Math.Clamp(_thumbSpring.Value, 0f, 1f);
+            byte r = (byte)(InactiveTrackColor.R + (ActiveTrackColor.R - InactiveTrackColor.R) * t);
+            byte g = (byte)(InactiveTrackColor.G + (ActiveTrackColor.G - InactiveTrackColor.G) * t);
+            byte b = (byte)(InactiveTrackColor.B + (ActiveTrackColor.B - InactiveTrackColor.B) * t);
 
-        float w = MathF.Max(36f, ActualWidth);
-        float h = MathF.Max(22f, ActualHeight);
-        float radius = h * 0.5f;
+            float w = MathF.Max(36f, ActualWidth);
+            float h = MathF.Max(22f, ActualHeight);
+            float radius = h * 0.5f;
 
-        var trackPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(r, g, b, IsEnabled ? (byte)255 : (byte)128), isAntialias: true);
-        var rr = SkiaScratchCache.AcquireRoundRect(X, Y, X + w, Y + h, radius);
-        canvas.DrawRoundRect(rr, trackPaint);
+            var trackPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(r, g, b, IsEnabled ? (byte)255 : (byte)128), isAntialias: true);
+            var rr = SkiaScratchCache.AcquireRoundRect(X, Y, X + w, Y + h, radius);
+            canvas.DrawRoundRect(rr, trackPaint);
 
-        float thumbRadius = radius - 3f;
-        float cx = X + radius + t * (w - h);
-        float cy = Y + radius;
-        var thumbPaint = SkiaScratchCache.AcquireFillPaint(ThumbColor.ToSKColor(), isAntialias: true);
-        canvas.DrawCircle(cx, cy, thumbRadius, thumbPaint);
+            float thumbRadius = radius - 3f;
+            float cx = X + radius + t * (w - h);
+            float cy = Y + radius;
+            var thumbPaint = SkiaScratchCache.AcquireFillPaint(ThumbColor.ToSKColor(), isAntialias: true);
+            canvas.DrawCircle(cx, cy, thumbRadius, thumbPaint);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override void CollectSemantics(SemanticsTreeBuilder builder, int parentId, float offsetX = 0f, float offsetY = 0f)

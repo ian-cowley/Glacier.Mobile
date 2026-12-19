@@ -186,10 +186,18 @@ public class StackLayout : MobileView, IEnumerable<MobileView>
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-        for (int i = 0; i < _children.Count; i++)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            _children[i].Render(canvas);
+            RenderBackground(canvas);
+            for (int i = 0; i < _children.Count; i++)
+            {
+                _children[i].Render(canvas);
+            }
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
         }
     }
 

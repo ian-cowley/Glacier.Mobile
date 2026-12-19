@@ -138,24 +138,32 @@ public sealed class BottomSheet : MobileView
     {
         if (!IsVisible || Opacity <= 0.001f) return;
 
-        float t = Math.Clamp(_openSpring.Value, 0f, 1f);
-        if (ScrimColor.A > 0)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            var scrim = SkiaScratchCache.AcquireFillPaint(new SKColor(ScrimColor.R, ScrimColor.G, ScrimColor.B, (byte)(ScrimColor.A * t)), isAntialias: false);
-            canvas.DrawRect(X, Y, ActualWidth, ActualHeight, scrim);
+            float t = Math.Clamp(_openSpring.Value, 0f, 1f);
+            if (ScrimColor.A > 0)
+            {
+                var scrim = SkiaScratchCache.AcquireFillPaint(new SKColor(ScrimColor.R, ScrimColor.G, ScrimColor.B, (byte)(ScrimColor.A * t)), isAntialias: false);
+                canvas.DrawRect(X, Y, ActualWidth, ActualHeight, scrim);
+            }
+
+            float sh = MathF.Min(SheetHeight, ActualHeight);
+            float top = Y + ActualHeight - sh * t + _dragOffset;
+            var bg = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: true);
+            var rr = SkiaScratchCache.AcquireRoundRect(X, top, X + ActualWidth, top + sh + CornerRadius, CornerRadius);
+            canvas.DrawRoundRect(rr, bg);
+
+            var handle = SkiaScratchCache.AcquireFillPaint(new SKColor(120, 132, 150, 180), isAntialias: true);
+            var hrr = SkiaScratchCache.AcquireRoundRect(X + ActualWidth * 0.5f - 20f, top + 8f, X + ActualWidth * 0.5f + 20f, top + 12f, 2f);
+            canvas.DrawRoundRect(hrr, handle);
+
+            _content?.Render(canvas);
         }
-
-        float sh = MathF.Min(SheetHeight, ActualHeight);
-        float top = Y + ActualHeight - sh * t + _dragOffset;
-        var bg = SkiaScratchCache.AcquireFillPaint(BackgroundColor.ToSKColor(), isAntialias: true);
-        var rr = SkiaScratchCache.AcquireRoundRect(X, top, X + ActualWidth, top + sh + CornerRadius, CornerRadius);
-        canvas.DrawRoundRect(rr, bg);
-
-        var handle = SkiaScratchCache.AcquireFillPaint(new SKColor(120, 132, 150, 180), isAntialias: true);
-        var hrr = SkiaScratchCache.AcquireRoundRect(X + ActualWidth * 0.5f - 20f, top + 8f, X + ActualWidth * 0.5f + 20f, top + 12f, 2f);
-        canvas.DrawRoundRect(hrr, handle);
-
-        _content?.Render(canvas);
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

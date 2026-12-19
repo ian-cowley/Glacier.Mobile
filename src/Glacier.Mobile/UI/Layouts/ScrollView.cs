@@ -298,29 +298,37 @@ public class ScrollView : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-
-        if (_content != null)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            canvas.Save();
-            var clipRect = new SKRect(X, Y, X + ActualWidth, Y + ActualHeight);
-            canvas.ClipRect(clipRect);
-            canvas.Translate(-_scrollOffsetX, -_scrollOffsetY);
+            RenderBackground(canvas);
 
-            _content.Render(canvas);
+            if (_content != null)
+            {
+                canvas.Save();
+                var clipRect = new SKRect(X, Y, X + ActualWidth, Y + ActualHeight);
+                canvas.ClipRect(clipRect);
+                canvas.Translate(-_scrollOffsetX, -_scrollOffsetY);
 
-            canvas.Restore();
+                _content.Render(canvas);
+
+                canvas.Restore();
+            }
+
+            if (ShowScrollBars && MaxScrollY > 1f && ActualHeight > 12f)
+            {
+                float trackH = ActualHeight - 8f;
+                float thumbH = MathF.Max(24f, trackH * (ActualHeight / (ActualHeight + MaxScrollY)));
+                float ratio = Math.Clamp(_scrollOffsetY / MaxScrollY, 0f, 1f);
+                float thumbY = Y + 4f + ratio * (trackH - thumbH);
+                var barPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(180, 195, 215, 96), isAntialias: true);
+                var rr = SkiaScratchCache.AcquireRoundRect(X + ActualWidth - 6f, thumbY, X + ActualWidth - 2f, thumbY + thumbH, 2f);
+                canvas.DrawRoundRect(rr, barPaint);
+            }
         }
-
-        if (ShowScrollBars && MaxScrollY > 1f && ActualHeight > 12f)
+        finally
         {
-            float trackH = ActualHeight - 8f;
-            float thumbH = MathF.Max(24f, trackH * (ActualHeight / (ActualHeight + MaxScrollY)));
-            float ratio = Math.Clamp(_scrollOffsetY / MaxScrollY, 0f, 1f);
-            float thumbY = Y + 4f + ratio * (trackH - thumbH);
-            var barPaint = SkiaScratchCache.AcquireFillPaint(new SKColor(180, 195, 215, 96), isAntialias: true);
-            var rr = SkiaScratchCache.AcquireRoundRect(X + ActualWidth - 6f, thumbY, X + ActualWidth - 2f, thumbY + thumbH, 2f);
-            canvas.DrawRoundRect(rr, barPaint);
+            if (pushed) canvas.Restore();
         }
     }
 

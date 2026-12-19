@@ -51,26 +51,34 @@ public sealed class CheckBox : MobileView
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-
-        float side = MathF.Max(16f, MathF.Min(ActualWidth, ActualHeight));
-        float left = X + (ActualWidth - side) * 0.5f;
-        float top = Y + (ActualHeight - side) * 0.5f;
-        var rr = SkiaScratchCache.AcquireRoundRect(left, top, left + side, top + side, CornerRadius);
-
-        if (_isChecked)
+        bool pushed = BeginLayer(canvas);
+        try
         {
-            var fill = SkiaScratchCache.AcquireFillPaint(CheckedColor.ToSKColor(), isAntialias: true);
-            canvas.DrawRoundRect(rr, fill);
+            RenderBackground(canvas);
 
-            var stroke = SkiaScratchCache.AcquireStrokePaint(CheckMarkColor.ToSKColor(), MathF.Max(2f, side * 0.11f), isAntialias: true);
-            canvas.DrawLine(left + side * 0.24f, top + side * 0.52f, left + side * 0.43f, top + side * 0.72f, stroke);
-            canvas.DrawLine(left + side * 0.43f, top + side * 0.72f, left + side * 0.78f, top + side * 0.30f, stroke);
+            float side = MathF.Max(16f, MathF.Min(ActualWidth, ActualHeight));
+            float left = X + (ActualWidth - side) * 0.5f;
+            float top = Y + (ActualHeight - side) * 0.5f;
+            var rr = SkiaScratchCache.AcquireRoundRect(left, top, left + side, top + side, CornerRadius);
+
+            if (_isChecked)
+            {
+                var fill = SkiaScratchCache.AcquireFillPaint(CheckedColor.ToSKColor(), isAntialias: true);
+                canvas.DrawRoundRect(rr, fill);
+
+                var stroke = SkiaScratchCache.AcquireStrokePaint(CheckMarkColor.ToSKColor(), MathF.Max(2f, side * 0.11f), isAntialias: true);
+                canvas.DrawLine(left + side * 0.24f, top + side * 0.52f, left + side * 0.43f, top + side * 0.72f, stroke);
+                canvas.DrawLine(left + side * 0.43f, top + side * 0.72f, left + side * 0.78f, top + side * 0.30f, stroke);
+            }
+            else
+            {
+                var stroke = SkiaScratchCache.AcquireStrokePaint(BorderColor.ToSKColor(), 2f, isAntialias: true);
+                canvas.DrawRoundRect(rr, stroke);
+            }
         }
-        else
+        finally
         {
-            var stroke = SkiaScratchCache.AcquireStrokePaint(BorderColor.ToSKColor(), 2f, isAntialias: true);
-            canvas.DrawRoundRect(rr, stroke);
+            if (pushed) canvas.Restore();
         }
     }
 

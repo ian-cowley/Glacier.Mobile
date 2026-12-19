@@ -6,7 +6,7 @@ using SkiaSharp;
 
 /// <summary>
 /// Deterministic headless software compositor for CI test runners, snapshot verification, and benchmarks.
-/// Utilizes a <see cref="HeadlessSwapchain"/> to decouple rendering from desktop canvas.
+/// Uses a <see cref="HeadlessSwapchain"/> to decouple rendering from desktop canvas.
 /// </summary>
 public sealed class HeadlessCompositor : ICompositor
 {

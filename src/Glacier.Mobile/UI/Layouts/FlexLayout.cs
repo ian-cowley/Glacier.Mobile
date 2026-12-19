@@ -297,9 +297,17 @@ public sealed class FlexLayout : MobileView, IEnumerable<MobileView>
     public override void Render(SKCanvas canvas)
     {
         if (!IsVisible || Opacity <= 0.001f) return;
-        base.Render(canvas);
-        for (int i = 0; i < _children.Count; i++)
-            _children[i].Render(canvas);
+        bool pushed = BeginLayer(canvas);
+        try
+        {
+            RenderBackground(canvas);
+            for (int i = 0; i < _children.Count; i++)
+                _children[i].Render(canvas);
+        }
+        finally
+        {
+            if (pushed) canvas.Restore();
+        }
     }
 
     public override MobileView? HitTest(float px, float py)

@@ -62,8 +62,10 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
     private uint _queueFamilyIndex;
     private ulong _vkSwapchain;
     private ulong _commandPool;
-    private IntPtr[] _commandBuffers = [];
+    private IntPtr[] _acquireCommandBuffers = [];
+    private IntPtr[] _presentCommandBuffers = [];
     private ulong[] _swapchainImages = [];
+    private ulong[] _imagesInFlight = [];
     private int[] _imageLayouts = [];
     private ulong[] _imageAvailableSemaphores = [];
     private ulong[] _renderFinishedSemaphores = [];
@@ -607,19 +609,23 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
             if (poolRes != VulkanWsiInterop.VK_SUCCESS)
                 throw new InvalidOperationException($"vkCreateCommandPool failed: {poolRes}");
 
-            _commandBuffers = new IntPtr[ImageCount];
+            _acquireCommandBuffers = new IntPtr[ImageCount];
+            _presentCommandBuffers = new IntPtr[ImageCount];
+            IntPtr* allCmds = stackalloc IntPtr[ImageCount * 2];
             var allocInfo = new VulkanWsiInterop.VkCommandBufferAllocateInfo
             {
                 sType = VulkanWsiInterop.VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
                 commandPool = _commandPool,
                 level = VulkanWsiInterop.VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-                commandBufferCount = (uint)ImageCount
+                commandBufferCount = (uint)(ImageCount * 2)
             };
-            fixed (IntPtr* pCmds = _commandBuffers)
+            int allocRes = _vkAllocateCommandBuffers(_vkDevice, &allocInfo, allCmds);
+            if (allocRes != VulkanWsiInterop.VK_SUCCESS)
+                throw new InvalidOperationException($"vkAllocateCommandBuffers failed: {allocRes}");
+            for (int i = 0; i < ImageCount; i++)
             {
-                int allocRes = _vkAllocateCommandBuffers(_vkDevice, &allocInfo, pCmds);
-                if (allocRes != VulkanWsiInterop.VK_SUCCESS)
-                    throw new InvalidOperationException($"vkAllocateCommandBuffers failed: {allocRes}");
+                _acquireCommandBuffers[i] = allCmds[i];
+                _presentCommandBuffers[i] = allCmds[ImageCount + i];
             }
 
             _imageAvailableSemaphores = new ulong[ImageCount];
@@ -635,9 +641,11 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
 
             for (int i = 0; i < ImageCount; i++)
             {
-                _vkCreateSemaphore(_vkDevice, &semInfo, IntPtr.Zero, out _imageAvailableSemaphores[i]);
-                _vkCreateSemaphore(_vkDevice, &semInfo, IntPtr.Zero, out _renderFinishedSemaphores[i]);
-                _vkCreateFence(_vkDevice, &fenceInfo, IntPtr.Zero, out _inFlightFences[i]);
+                int r1 = _vkCreateSemaphore(_vkDevice, &semInfo, IntPtr.Zero, out _imageAvailableSemaphores[i]);
+                int r2 = _vkCreateSemaphore(_vkDevice, &semInfo, IntPtr.Zero, out _renderFinishedSemaphores[i]);
+                int r3 = _vkCreateFence(_vkDevice, &fenceInfo, IntPtr.Zero, out _inFlightFences[i]);
+                if (r1 != VulkanWsiInterop.VK_SUCCESS || r2 != VulkanWsiInterop.VK_SUCCESS || r3 != VulkanWsiInterop.VK_SUCCESS)
+                    throw new InvalidOperationException($"Vulkan sync object creation failed ({r1}, {r2}, {r3}).");
             }
         }
 
@@ -701,20 +709,25 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
         };
 
         int res = _vkCreateSwapchainKHR(_vkDevice, &swapInfo, IntPtr.Zero, out ulong newSwapchain);
-        if (oldSwapchain != 0)
-            _vkDestroySwapchainKHR(_vkDevice, oldSwapchain, IntPtr.Zero);
         if (res != VulkanWsiInterop.VK_SUCCESS || newSwapchain == 0)
             throw new InvalidOperationException($"vkCreateSwapchainKHR failed with VkResult {res}.");
+        if (oldSwapchain != 0)
+            _vkDestroySwapchainKHR(_vkDevice, oldSwapchain, IntPtr.Zero);
 
         _vkSwapchain = newSwapchain;
 
         uint actualImages = 0;
-        _vkGetSwapchainImagesKHR(_vkDevice, _vkSwapchain, &actualImages, null);
+        int imgRes = _vkGetSwapchainImagesKHR(_vkDevice, _vkSwapchain, &actualImages, null);
+        if (imgRes != VulkanWsiInterop.VK_SUCCESS)
+            throw new InvalidOperationException($"vkGetSwapchainImagesKHR count failed with VkResult {imgRes}.");
         _swapchainImages = new ulong[actualImages];
+        _imagesInFlight = new ulong[actualImages];
         _imageLayouts = new int[actualImages];
         fixed (ulong* pImgs = _swapchainImages)
         {
-            _vkGetSwapchainImagesKHR(_vkDevice, _vkSwapchain, &actualImages, pImgs);
+            imgRes = _vkGetSwapchainImagesKHR(_vkDevice, _vkSwapchain, &actualImages, pImgs);
+            if (imgRes != VulkanWsiInterop.VK_SUCCESS)
+                throw new InvalidOperationException($"vkGetSwapchainImagesKHR failed with VkResult {imgRes}.");
         }
     }
 
@@ -825,20 +838,14 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
         if (acqRes != VulkanWsiInterop.VK_SUCCESS && acqRes != VulkanWsiInterop.VK_SUBOPTIMAL_KHR)
             throw new InvalidOperationException($"vkAcquireNextImageKHR failed with VkResult {acqRes}.");
 
-        _vkResetFences(_vkDevice, 1, &fence);
+        if (imgIdx < (uint)_imagesInFlight.Length && _imagesInFlight[imgIdx] != 0)
+        {
+            ulong imgFence = _imagesInFlight[imgIdx];
+            _vkWaitForFences(_vkDevice, 1, &imgFence, 1, ulong.MaxValue);
+        }
         _currentAcquiredImageIndex = imgIdx;
 
-        // Ensure layout is COLOR_ATTACHMENT_OPTIMAL after acquire semaphore before Skia draws.
-        SubmitLayoutTransition(
-            _commandBuffers[_frameSlot],
-            _swapchainImages[imgIdx],
-            _imageLayouts[imgIdx],
-            VulkanWsiInterop.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-            waitSemaphore: acquireSem,
-            signalSemaphore: 0,
-            fence: 0);
-        _imageLayouts[imgIdx] = VulkanWsiInterop.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-
+        // Build Skia surface BEFORE resetting the slot fence so a failure never leaves the fence unsignaled.
         var vkImgInfo = new GRVkImageInfo
         {
             Image = _swapchainImages[imgIdx],
@@ -855,13 +862,27 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
         var renderTarget = new GRBackendRenderTarget(_width, _height, 1, vkImgInfo);
         var colorType = Format == SwapchainFormat.Bgra8888 ? SKColorType.Bgra8888 : SKColorType.Rgba8888;
         var surface = SKSurface.Create(_grContext!, renderTarget, GRSurfaceOrigin.TopLeft, colorType);
+        renderTarget.Dispose();
         if (surface == null)
         {
-            renderTarget.Dispose();
             throw new InvalidOperationException("SKSurface.Create failed wrapping VkSwapchainKHR image.");
         }
 
-        renderTarget.Dispose();
+        // Reset slot fence and record acquire transition on the dedicated acquire command buffer.
+        _vkResetFences(_vkDevice, 1, &fence);
+        if (imgIdx < (uint)_imagesInFlight.Length)
+            _imagesInFlight[imgIdx] = fence;
+
+        SubmitLayoutTransition(
+            _acquireCommandBuffers[_frameSlot],
+            _swapchainImages[imgIdx],
+            _imageLayouts[imgIdx],
+            VulkanWsiInterop.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            waitSemaphore: acquireSem,
+            signalSemaphore: 0,
+            fence: 0);
+        _imageLayouts[imgIdx] = VulkanWsiInterop.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
         return new VulkanHardwareFrame(surface, _grContext!, _frameIndex, ownsSurface: true, imageIndex: imgIdx);
     }
 
@@ -889,8 +910,10 @@ public sealed unsafe class VulkanMobileSwapchain : IGpuMobileSwapchain
             ulong renderFinished = _renderFinishedSemaphores[_frameSlot];
             ulong fence = _inFlightFences[_frameSlot];
 
+            // Dedicated present command buffer avoids VUID-vkResetCommandBuffer-commandBuffer-00045
+            // against the acquire transition still executing on the GPU.
             SubmitLayoutTransition(
-                _commandBuffers[_frameSlot],
+                _presentCommandBuffers[_frameSlot],
                 _swapchainImages[imgIdx],
                 VulkanWsiInterop.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                 VulkanWsiInterop.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,

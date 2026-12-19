@@ -54,4 +54,4 @@ dotnet publish src/Glacier.Mobile/Glacier.Mobile.csproj -p:PublishProfile=linux-
 dotnet build src/Glacier.Mobile/Glacier.Mobile.csproj -c Release -p:EnableMobilePlatformTargets=true
 ```
 
-Read [`docs/manual.md`](../manual.md) for `FlexLayout`, `GridLayout`, `VirtualList`, `GestureArena`, `VulkanMobileSwapchain`, `GlacierOnnxEdgeRunner`, and `SemanticsTree`, and [`docs/benchmarks.md`](../benchmarks.md) for `v2.0` Release measurements.
+Read [`Tutorial 02: v2.0.0 Deep Dive`](02_v2_deep_dive.md) for dirty-tracked 120Hz frame pacing, `GestureArena` disambiguation, `VirtualList` recycling, IME/semantics bridges, and `GlacierOnnxEdgeRunner` boundaries. See [`docs/manual.md`](../manual.md) for the full API reference and [`docs/benchmarks.md`](../benchmarks.md) for `v2.0` Release measurements.
