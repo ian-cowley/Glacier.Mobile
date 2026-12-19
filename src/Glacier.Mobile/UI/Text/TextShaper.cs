@@ -56,13 +56,19 @@ public static class TextShaper
 
     private sealed class HbFontEntry : IDisposable
     {
+        public readonly SKTypeface Typeface;
+        public readonly byte[] FontBytes;
+        public readonly ReleaseDelegate ReleaseCallback;
         public readonly Blob Blob;
         public readonly Face Face;
         public readonly Font Font;
         public readonly int UnitsPerEm;
 
-        public HbFontEntry(Blob blob, Face face, Font font, int upem)
+        public HbFontEntry(SKTypeface typeface, byte[] fontBytes, ReleaseDelegate releaseCallback, Blob blob, Face face, Font font, int upem)
         {
+            Typeface = typeface;
+            FontBytes = fontBytes;
+            ReleaseCallback = releaseCallback;
             Blob = blob;
             Face = face;
             Font = font;
@@ -299,13 +305,14 @@ public static class TextShaper
         }
 
         var pinned = GCHandle.Alloc(fontBytes, GCHandleType.Pinned);
+        ReleaseDelegate releaseCallback = () =>
+        {
+            if (pinned.IsAllocated) pinned.Free();
+        };
         Blob blob;
         try
         {
-            blob = new Blob(pinned.AddrOfPinnedObject(), bytesRead, MemoryMode.ReadOnly, () =>
-            {
-                if (pinned.IsAllocated) pinned.Free();
-            });
+            blob = new Blob(pinned.AddrOfPinnedObject(), bytesRead, MemoryMode.ReadOnly, releaseCallback);
         }
         catch
         {
@@ -317,7 +324,7 @@ public static class TextShaper
         var font = new Font(face);
         font.SetScale(upem, upem);
 
-        entry = new HbFontEntry(blob, face, font, upem);
+        entry = new HbFontEntry(typeface, fontBytes, releaseCallback, blob, face, font, upem);
         s_fontCache[typeface.Handle] = entry;
         return entry;
     }
