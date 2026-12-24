@@ -12,9 +12,9 @@
   <ItemGroup Condition="'$(_RootPackagesPropsLoaded)' != 'true'">
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="Glacier.Graphics" Version="2.0.0" />
-    <PackageVersion Include="Glacier.Onnx" Version="2.0.0" />
+    <PackageVersion Include="Glacier.Onnx" Version="2.0.1" />
     <PackageVersion Include="Glacier.Plot" Version="2.0.0" />
-    <PackageVersion Include="Glacier.Polaris" Version="1.2.7" />
+    <PackageVersion Include="Glacier.Polaris" Version="1.2.11" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="SkiaSharp" Version="2.88.9" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="2.88.9" />
@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageVersion Include="HarfBuzzSharp" Version="7.3.0.3" />
-    <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="7.3.0.3" />
+    <PackageVersion Include="HarfBuzzSharp" Version="15.0.0.100" />
+    <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="15.0.0.100" />
   </ItemGroup>
 </Project>
